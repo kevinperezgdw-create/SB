@@ -1,0 +1,69 @@
+const AREAS_ENDPOINT = 'api/areas.php';
+const TASKS_ENDPOINT = 'api/tasks.php';
+
+/**
+ * Ejecuta una petición JSON y devuelve la propiedad `data` de la respuesta.
+ */
+async function request(url, options = {}) {
+    const config = {
+        headers: {
+            Accept: 'application/json',
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...(options.headers || {}),
+        },
+        ...options,
+    };
+
+    const response = await fetch(url, config);
+    const payload = await response.json().catch(() => null);
+
+    if (!response.ok || !payload || payload.status === 'error') {
+        const message = payload?.message || `Error HTTP ${response.status}`;
+        throw new Error(message);
+    }
+
+    return payload.data;
+}
+
+export function fetchAreas() {
+    return request(AREAS_ENDPOINT, { method: 'GET' });
+}
+
+export function fetchTasks({ areaId = null, status = null, priority = null } = {}) {
+    const params = new URLSearchParams();
+    if (areaId !== null && areaId !== '') {
+        params.set('area_id', String(areaId));
+    }
+    if (status) {
+        params.set('status', status);
+    }
+    if (priority) {
+        params.set('priority', priority);
+    }
+
+    const query = params.toString();
+    const url = query ? `${TASKS_ENDPOINT}?${query}` : TASKS_ENDPOINT;
+    return request(url, { method: 'GET' });
+}
+
+export function createTask(taskData) {
+    return request(TASKS_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify(taskData),
+    });
+}
+
+export function updateTask(id, taskData) {
+    const url = `${TASKS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'PATCH',
+        body: JSON.stringify(taskData),
+    });
+}
+
+export function deleteTask(id) {
+    const url = `${TASKS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'DELETE',
+    });
+}

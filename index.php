@@ -8,93 +8,243 @@ $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Second Brain — Entorno Activo</title>
-    <style>
-        :root {
-            color-scheme: dark;
-            --bg: #0b0e14;
-            --surface: #131822;
-            --border: #232a3b;
-            --text: #e6edf3;
-            --muted: #8b949e;
-            --accent: #3fb950;
-            --accent-bg: rgba(63, 185, 80, 0.12);
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            min-height: 100vh;
-            display: grid;
-            place-items: center;
-            padding: 1.5rem;
-            background: radial-gradient(circle at top, #141b29 0%, var(--bg) 60%);
-            color: var(--text);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-            line-height: 1.6;
-        }
-
-        .card {
-            width: 100%;
-            max-width: 520px;
-            padding: 2rem;
-            background-color: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-        }
-
-        .status {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.25rem 0.75rem;
-            margin-bottom: 1.25rem;
-            border-radius: 999px;
-            background-color: var(--accent-bg);
-            color: var(--accent);
-            font-size: 0.8125rem;
-            font-weight: 600;
-            letter-spacing: 0.02em;
-        }
-
-        .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: var(--accent);
-        }
-
-        h1 {
-            font-size: 1.625rem;
-            font-weight: 650;
-            letter-spacing: -0.02em;
-            margin-bottom: 0.75rem;
-        }
-
-        .meta {
-            color: var(--muted);
-            font-size: 0.95rem;
-        }
-
-        .meta strong {
-            color: var(--text);
-            font-weight: 600;
-        }
-    </style>
+    <title>Second Brain — Tareas y Conocimiento</title>
+    <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-    <main class="card">
-        <div class="status">
-            <span class="dot" aria-hidden="true"></span>
-            <span>Entorno local operativo</span>
+    <div class="app-shell" id="appShell">
+        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+        <aside class="sidebar" aria-label="Navegación principal">
+            <div class="sidebar-inner">
+                <div class="brand">
+                    <div class="brand-mark">
+                        <span class="brand-icon" aria-hidden="true">SB</span>
+                        <span>Second Brain</span>
+                    </div>
+                </div>
+
+                <nav class="sidebar-section" aria-label="Módulos">
+                    <span class="sidebar-label">Módulos</span>
+                    <button type="button" class="nav-item is-active" data-module="tasks">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                            <path d="M9 4v16M15 4v16"></path>
+                        </svg>
+                        <span>Tareas</span>
+                    </button>
+                    <button type="button" class="nav-item" data-module="notes">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <path d="M14 2v6h6M8 13h8M8 17h5"></path>
+                        </svg>
+                        <span>Notas</span>
+                        <span class="nav-pill">Fase 3</span>
+                    </button>
+                    <button type="button" class="nav-item" data-module="links">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                        </svg>
+                        <span>Enlaces</span>
+                        <span class="nav-pill">Fase 4</span>
+                    </button>
+                </nav>
+
+                <section class="sidebar-section sidebar-section--scroll" aria-label="Filtros por Área">
+                    <span class="sidebar-label">Áreas</span>
+                    <button type="button" class="area-filter-btn is-active" id="allAreasBtn">
+                        <span class="area-dot" style="background-color: #6366f1;"></span>
+                        <span class="area-name">Todas las áreas</span>
+                    </button>
+                    <div id="areaFilters"></div>
+                </section>
+
+                <footer class="sidebar-footer">
+                    <span>Entorno activo</span>
+                    <span>PHP <?= $phpVersion ?></span>
+                </footer>
+            </div>
+        </aside>
+
+        <div class="main-workspace">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="icon-btn" id="sidebarToggleBtn" title="Mostrar u ocultar barra lateral" aria-label="Mostrar u ocultar barra lateral">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                            <path d="M9 3v18"></path>
+                        </svg>
+                    </button>
+                    <h1 class="view-title" id="viewTitle">Tareas</h1>
+                    <span class="active-count-badge" id="activeTasksCount">0 tareas activas</span>
+                    <div class="area-active-chip" id="activeAreaChip" hidden></div>
+                </div>
+
+                <div class="topbar-actions" id="topbarTasksActions">
+                    <div class="priority-filter-group" id="priorityFilterGroup" role="group" aria-label="Filtrar por prioridad">
+                        <button type="button" class="filter-pill is-active" data-priority="">Todas</button>
+                        <button type="button" class="filter-pill" data-priority="high">Alta</button>
+                        <button type="button" class="filter-pill" data-priority="medium">Media</button>
+                        <button type="button" class="filter-pill" data-priority="low">Baja</button>
+                    </div>
+                    <button type="button" class="btn-primary" id="newTaskBtn">+ Nueva tarea</button>
+                </div>
+            </header>
+
+            <main class="module-view" id="view-tasks">
+                <div class="kanban-board" id="kanbanBoard">
+                    <section class="kanban-column" data-status="inbox">
+                        <header class="kanban-column-header">
+                            <div class="column-title-wrap">
+                                <span class="status-dot status-dot--inbox"></span>
+                                <h2 class="column-title">Bandeja de entrada</h2>
+                                <span class="column-count">0</span>
+                            </div>
+                            <button type="button" class="column-add-btn" data-status="inbox" title="Nueva tarea en Bandeja de entrada" aria-label="Nueva tarea en Bandeja de entrada">+</button>
+                        </header>
+                        <div class="kanban-cards" data-status="inbox"></div>
+                    </section>
+
+                    <section class="kanban-column" data-status="week">
+                        <header class="kanban-column-header">
+                            <div class="column-title-wrap">
+                                <span class="status-dot status-dot--week"></span>
+                                <h2 class="column-title">Prioridad semana</h2>
+                                <span class="column-count">0</span>
+                            </div>
+                            <button type="button" class="column-add-btn" data-status="week" title="Nueva tarea en Prioridad semana" aria-label="Nueva tarea en Prioridad semana">+</button>
+                        </header>
+                        <div class="kanban-cards" data-status="week"></div>
+                    </section>
+
+                    <section class="kanban-column" data-status="doing">
+                        <header class="kanban-column-header">
+                            <div class="column-title-wrap">
+                                <span class="status-dot status-dot--doing"></span>
+                                <h2 class="column-title">En curso</h2>
+                                <span class="column-count">0</span>
+                            </div>
+                            <button type="button" class="column-add-btn" data-status="doing" title="Nueva tarea en En curso" aria-label="Nueva tarea en En curso">+</button>
+                        </header>
+                        <div class="kanban-cards" data-status="doing"></div>
+                    </section>
+
+                    <section class="kanban-column" data-status="waiting">
+                        <header class="kanban-column-header">
+                            <div class="column-title-wrap">
+                                <span class="status-dot status-dot--waiting"></span>
+                                <h2 class="column-title">Esperando tercero</h2>
+                                <span class="column-count">0</span>
+                            </div>
+                            <button type="button" class="column-add-btn" data-status="waiting" title="Nueva tarea en Esperando tercero" aria-label="Nueva tarea en Esperando tercero">+</button>
+                        </header>
+                        <div class="kanban-cards" data-status="waiting"></div>
+                    </section>
+
+                    <section class="kanban-column" data-status="done">
+                        <header class="kanban-column-header">
+                            <div class="column-title-wrap">
+                                <span class="status-dot status-dot--done"></span>
+                                <h2 class="column-title">Completado</h2>
+                                <span class="column-count">0</span>
+                            </div>
+                            <button type="button" class="column-add-btn" data-status="done" title="Nueva tarea en Completado" aria-label="Nueva tarea en Completado">+</button>
+                        </header>
+                        <div class="kanban-cards" data-status="done"></div>
+                    </section>
+                </div>
+            </main>
+
+            <section class="module-view" id="view-notes" hidden>
+                <div class="placeholder-view">
+                    <div class="placeholder-card">
+                        <span class="placeholder-tag">Próximamente en Fase 3</span>
+                        <h2>Notas en Markdown</h2>
+                        <p>Aquí podrás redactar notas conectadas estilo Obsidian con enlaces internos y organización por áreas.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module-view" id="view-links" hidden>
+                <div class="placeholder-view">
+                    <div class="placeholder-card">
+                        <span class="placeholder-tag">Próximamente en Fase 4</span>
+                        <h2>Biblioteca de Enlaces</h2>
+                        <p>Aquí centralizarás herramientas, accesos frecuentes y referencias técnicas organizadas por área.</p>
+                    </div>
+                </div>
+            </section>
         </div>
-        <h1>Second Brain — Entorno Activo</h1>
-        <p class="meta">Versión instalada: <strong>PHP <?= $phpVersion ?></strong></p>
-    </main>
+    </div>
+
+    <!-- Modal de Tarea -->
+    <div class="modal-backdrop" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle" hidden>
+        <div class="modal-card">
+            <header class="modal-header">
+                <h2 id="taskModalTitle">Nueva tarea</h2>
+                <button type="button" class="icon-btn" id="taskModalCloseBtn" aria-label="Cerrar modal">&times;</button>
+            </header>
+            <form class="modal-form" id="taskForm">
+                <input type="hidden" id="taskId" value="">
+
+                <div class="form-field">
+                    <label for="taskTitle">Título</label>
+                    <input type="text" id="taskTitle" name="title" maxlength="255" placeholder="Ej. Revisar certificado SSL del nodo principal" required>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="taskArea">Área</label>
+                        <select id="taskArea" name="area_id">
+                            <option value="">Sin área</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="taskStatus">Columna / Estado</label>
+                        <select id="taskStatus" name="status">
+                            <option value="inbox">Bandeja de entrada</option>
+                            <option value="week">Prioridad semana</option>
+                            <option value="doing">En curso</option>
+                            <option value="waiting">Esperando tercero</option>
+                            <option value="done">Completado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="taskPriority">Prioridad</label>
+                        <select id="taskPriority" name="priority">
+                            <option value="high">Alta</option>
+                            <option value="medium" selected>Media</option>
+                            <option value="low">Baja</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="taskDueDate">Fecha límite</label>
+                        <input type="date" id="taskDueDate" name="due_date">
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="taskDetails">Detalles</label>
+                    <textarea id="taskDetails" name="details" placeholder="Contexto, checklist o notas rápidas..."></textarea>
+                </div>
+
+                <footer class="modal-footer">
+                    <button type="button" class="btn-danger" id="taskDeleteBtn" hidden>Eliminar</button>
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="taskCancelBtn">Cancelar</button>
+                        <button type="submit" class="btn-primary">Guardar</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <script type="module" src="assets/js/tasks.js"></script>
 </body>
 </html>

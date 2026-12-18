@@ -42,10 +42,10 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                     </button>
                     <button type="button" class="nav-item" data-module="notes">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <path d="M14 2v6h6M8 13h8M8 17h5"></path>
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
                         </svg>
-                        <span>Notas</span>
+                        <span>Cuadernos</span>
                     </button>
                     <button type="button" class="nav-item" data-module="quick-notes">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -180,7 +180,7 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                     <div class="notebooks-bar" id="notebooksBar" aria-label="Cuadernos">
                         <div class="notebooks-strip">
                             <button type="button" class="notebook-chip is-active" id="allNotesNotebookBtn">
-                                <span>Todas las notas</span>
+                                <span>Todas las páginas</span>
                             </button>
                             <div class="notebooks-list" id="notebooksList"></div>
                         </div>
@@ -188,10 +188,10 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                     </div>
 
                     <div class="notes-workspace" id="notesWorkspace">
-                        <aside class="notes-list-pane" aria-label="Listado de notas">
+                        <aside class="notes-list-pane" aria-label="Páginas del cuaderno">
                             <div class="notes-list-toolbar">
-                                <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Buscar notas o contenido..." aria-label="Buscar notas">
-                                <button type="button" class="btn-primary btn-sm" id="newNoteBtn">+ Nueva nota</button>
+                                <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Buscar páginas..." aria-label="Buscar páginas">
+                                <button type="button" class="btn-primary btn-sm" id="newNoteBtn">+ Nueva página</button>
                             </div>
                             <div class="notes-list" id="notesList"></div>
                         </aside>
@@ -199,37 +199,31 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                         <div class="notes-editor-pane">
                             <div class="notes-empty-state" id="noteEmptyState">
                                 <div class="placeholder-card">
-                                    <span class="placeholder-tag">Obsidian Markdown</span>
-                                    <h2>Selecciona o crea una nota</h2>
-                                    <p>Redacta conocimiento en Markdown, enlaza notas con <code>[[Título]]</code> y navega por sus backlinks.</p>
-                                    <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera nota</button>
+                                    <span class="placeholder-tag">Cuadernos · Editor por bloques</span>
+                                    <h2>Selecciona o crea una página</h2>
+                                    <p>Organiza documentación en cuadernos por área con bloques de texto, listas, checklists, código, citas y tablas estilo Notion.</p>
+                                    <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera página</button>
                                 </div>
                             </div>
 
                             <div class="note-editor-shell" id="noteEditorShell" hidden>
                                 <header class="note-editor-header">
-                                    <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la nota..." aria-label="Título de la nota">
+                                    <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la página..." aria-label="Título de la página">
                                     <div class="note-editor-controls">
-                                        <select id="noteAreaSelect" class="note-area-select" aria-label="Área de la nota">
+                                        <select id="noteAreaSelect" class="note-area-select" aria-label="Área de la página">
                                             <option value="">Sin área</option>
                                         </select>
-                                        <select id="noteNotebookSelect" class="note-area-select" aria-label="Cuaderno de la nota">
+                                        <select id="noteNotebookSelect" class="note-area-select" aria-label="Cuaderno de la página">
                                             <option value="">Sin cuaderno</option>
                                         </select>
                                         <button type="button" class="btn-secondary btn-sm" id="notePinBtn" aria-pressed="false">☆ Fijar</button>
-                                        <div class="priority-filter-group" id="noteModeGroup" role="group" aria-label="Modo de visualización">
-                                            <button type="button" class="filter-pill" data-mode="edit">Editar</button>
-                                            <button type="button" class="filter-pill is-active" data-mode="split">Dividida</button>
-                                            <button type="button" class="filter-pill" data-mode="preview">Vista previa</button>
-                                        </div>
                                         <span class="note-save-status note-save-status--saved" id="noteSaveStatus">Guardado</span>
                                         <button type="button" class="btn-danger btn-sm" id="noteDeleteBtn">Eliminar</button>
                                     </div>
                                 </header>
 
-                                <div class="note-editor-body" id="noteEditorBody" data-mode="split">
-                                    <textarea id="noteContentInput" class="note-markdown-input" placeholder="Escribe en Markdown... Usa [[Nombre de nota]] para enlazar internamente." aria-label="Contenido en Markdown"></textarea>
-                                    <article id="notePreview" class="note-preview markdown-body" aria-label="Vista previa Markdown"></article>
+                                <div class="note-editor-canvas">
+                                    <div id="editorjs" class="editorjs-surface" aria-label="Editor por bloques"></div>
                                 </div>
 
                                 <footer class="note-backlinks-panel" aria-label="Backlinks">
@@ -540,7 +534,7 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                 <footer class="modal-footer">
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="assignQuickNoteCancelBtn">Cancelar</button>
-                        <button type="submit" class="btn-primary">Mover a Notas</button>
+                        <button type="submit" class="btn-primary">Mover a Cuadernos</button>
                     </div>
                 </footer>
             </form>
@@ -549,6 +543,14 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
 
     <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/header@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/list@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/checklist@1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/code@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/quote@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/table@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@editorjs/delimiter@1"></script>
     <script>window.__SB_ASSET_V = <?= json_encode($jsVersion, JSON_UNESCAPED_SLASHES) ?>;</script>
     <script type="module" src="assets/js/tasks.js?v=<?= $jsVersion ?>"></script>
 </body>

@@ -185,7 +185,7 @@ function switchModule(moduleName) {
 
     const titles = {
         tasks: 'Tareas',
-        notes: 'Notas',
+        notes: 'Cuadernos',
         'quick-notes': 'Notas Rápidas',
         links: 'Enlaces',
     };

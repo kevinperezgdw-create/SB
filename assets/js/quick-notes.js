@@ -306,7 +306,7 @@ export function initQuickNotesModule({ getAreas, showToast, onAssignedToNotes })
             );
             closeAssignModal();
             renderQuickNotes();
-            showToast('Nota movida al módulo de Notas');
+            showToast('Nota movida a Cuadernos');
             if (onAssignedToNotes) {
                 onAssignedToNotes();
             }

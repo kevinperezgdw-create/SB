@@ -23,14 +23,253 @@ const [
         updateNotebook,
         deleteNotebook,
     },
-    { renderMarkdown, escapeHtml },
+    { escapeHtml },
 ] = await Promise.all([
     import(versionedModule('./api.js')),
     import(versionedModule('./markdown.js')),
 ]);
 
-const MODE_STORAGE_KEY = 'sb_notes_mode';
 const AUTOSAVE_DELAY_MS = 800;
+
+function stripHtmlTags(html) {
+    return String(html || '')
+        .replace(/<br\s*\/?>/gi, ' ')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#0?39;/gi, "'")
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function parseContentToEditorData(rawContent) {
+    const text = String(rawContent || '');
+    const trimmed = text.trim();
+
+    if (!trimmed) {
+        return { blocks: [] };
+    }
+
+    if (trimmed.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && Array.isArray(parsed.blocks)) {
+                return parsed;
+            }
+        } catch {
+            // Si no es JSON válido, se trata como texto plano/Markdown antiguo
+        }
+    }
+
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const blocks = [];
+    let buffer = [];
+
+    const flushBuffer = () => {
+        if (buffer.length === 0) {
+            return;
+        }
+        const paragraphText = escapeHtml(buffer.join('\n')).replace(/\n/g, '<br>');
+        blocks.push({
+            type: 'paragraph',
+            data: { text: paragraphText },
+        });
+        buffer = [];
+    };
+
+    for (const line of lines) {
+        if (line.trim() === '') {
+            flushBuffer();
+        } else {
+            buffer.push(line);
+        }
+    }
+    flushBuffer();
+
+    return {
+        time: Date.now(),
+        blocks,
+    };
+}
+
+function extractPlainTextFromBlocks(blocks) {
+    const fragments = [];
+
+    for (const block of blocks) {
+        if (!block || !block.data) {
+            continue;
+        }
+
+        const data = block.data;
+        switch (block.type) {
+            case 'paragraph':
+            case 'header':
+            case 'quote': {
+                const txt = stripHtmlTags(data.text);
+                if (txt) {
+                    fragments.push(txt);
+                }
+                break;
+            }
+            case 'code': {
+                const code = String(data.code || '').replace(/\s+/g, ' ').trim();
+                if (code) {
+                    fragments.push(code);
+                }
+                break;
+            }
+            case 'list': {
+                const items = Array.isArray(data.items) ? data.items : [];
+                for (const item of items) {
+                    const txt = typeof item === 'string'
+                        ? stripHtmlTags(item)
+                        : stripHtmlTags(item?.content || '');
+                    if (txt) {
+                        fragments.push(txt);
+                    }
+                }
+                break;
+            }
+            case 'checklist': {
+                const items = Array.isArray(data.items) ? data.items : [];
+                for (const item of items) {
+                    const txt = stripHtmlTags(item?.text || '');
+                    if (txt) {
+                        fragments.push(txt);
+                    }
+                }
+                break;
+            }
+            case 'table': {
+                const rows = Array.isArray(data.content) ? data.content : [];
+                for (const row of rows) {
+                    if (!Array.isArray(row)) {
+                        continue;
+                    }
+                    const cells = row.map((cell) => stripHtmlTags(cell)).filter(Boolean);
+                    if (cells.length > 0) {
+                        fragments.push(cells.join(' · '));
+                    }
+                }
+                break;
+            }
+            default:
+                break;
+        }
+
+        if (fragments.join(' ').length >= 140) {
+            break;
+        }
+    }
+
+    return fragments.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractPlainTextPreview(rawContent, maxLen = 96) {
+    const trimmed = String(rawContent || '').trim();
+    if (!trimmed) {
+        return '';
+    }
+
+    let plain = '';
+    if (trimmed.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && Array.isArray(parsed.blocks)) {
+                plain = extractPlainTextFromBlocks(parsed.blocks);
+            }
+        } catch {
+            plain = '';
+        }
+    }
+
+    if (!plain && !trimmed.startsWith('{')) {
+        plain = trimmed
+            .replace(/```[\s\S]*?```/g, ' ')
+            .replace(/[#>*_`~]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    if (plain.length > maxLen) {
+        return `${plain.slice(0, maxLen - 3).trimEnd()}...`;
+    }
+
+    return plain;
+}
+
+function buildEditorTools() {
+    const tools = {};
+    const headerTool = window.Header;
+    const listTool = window.EditorjsList || window.List;
+    const checklistTool = window.Checklist;
+    const codeTool = window.CodeTool || window.Code;
+    const quoteTool = window.Quote;
+    const tableTool = window.Table;
+    const delimiterTool = window.Delimiter;
+
+    if (headerTool) {
+        tools.header = {
+            class: headerTool,
+            inlineToolbar: true,
+            config: {
+                placeholder: 'Encabezado...',
+                levels: [1, 2, 3],
+                defaultLevel: 2,
+            },
+        };
+    }
+
+    if (listTool) {
+        tools.list = {
+            class: listTool,
+            inlineToolbar: true,
+        };
+    }
+
+    if (checklistTool) {
+        tools.checklist = {
+            class: checklistTool,
+            inlineToolbar: true,
+        };
+    }
+
+    if (codeTool) {
+        tools.code = {
+            class: codeTool,
+            config: {
+                placeholder: 'Pega o escribe código aquí...',
+            },
+        };
+    }
+
+    if (quoteTool) {
+        tools.quote = {
+            class: quoteTool,
+            inlineToolbar: true,
+            config: {
+                quotePlaceholder: 'Escribe una cita...',
+                captionPlaceholder: 'Autor o fuente',
+            },
+        };
+    }
+
+    if (tableTool) {
+        tools.table = {
+            class: tableTool,
+            inlineToolbar: true,
+        };
+    }
+
+    if (delimiterTool) {
+        tools.delimiter = delimiterTool;
+    }
+
+    return tools;
+}
 
 export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     const state = {
@@ -41,12 +280,14 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         editingNotebookId: null,
         activeNote: null,
         searchQuery: '',
-        mode: window.localStorage.getItem(MODE_STORAGE_KEY) || 'split',
         dirty: false,
         autosaveTimer: null,
         searchTimer: null,
         isSaving: false,
         initialized: false,
+        editorInstance: null,
+        isHydratingEditor: false,
+        editorLoadToken: 0,
     };
 
     const dom = {
@@ -75,11 +316,8 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         notebookSelect: document.getElementById('noteNotebookSelect'),
         pinBtn: document.getElementById('notePinBtn'),
         deleteBtn: document.getElementById('noteDeleteBtn'),
-        modeGroup: document.getElementById('noteModeGroup'),
         saveStatus: document.getElementById('noteSaveStatus'),
-        editorBody: document.getElementById('noteEditorBody'),
-        contentInput: document.getElementById('noteContentInput'),
-        preview: document.getElementById('notePreview'),
+        editorHolder: document.getElementById('editorjs'),
         backlinksCount: document.getElementById('backlinksCount'),
         backlinksList: document.getElementById('noteBacklinksList'),
     };
@@ -105,17 +343,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     function setSaveStatus(text, statusClass = 'saved') {
         dom.saveStatus.textContent = text;
         dom.saveStatus.className = `note-save-status note-save-status--${statusClass}`;
-    }
-
-    function applyMode(mode) {
-        const validMode = ['edit', 'split', 'preview'].includes(mode) ? mode : 'split';
-        state.mode = validMode;
-        window.localStorage.setItem(MODE_STORAGE_KEY, validMode);
-
-        dom.editorBody.dataset.mode = validMode;
-        dom.modeGroup.querySelectorAll('.filter-pill').forEach((btn) => {
-            btn.classList.toggle('is-active', btn.dataset.mode === validMode);
-        });
     }
 
     function populateAreasSelect() {
@@ -170,12 +397,8 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         }
     }
 
-    function updateNewNoteButtonLabel() {
-        const label = state.selectedNotebookId !== null ? '+ Nueva página' : '+ Nueva nota';
-        dom.newNoteBtn.textContent = label;
-    }
-
     function renderNotebooksBar() {
+        const showingAllAreas = getAreaFilter() === null;
         dom.allNotesNotebookBtn.classList.toggle('is-active', state.selectedNotebookId === null);
         dom.notebooksList.innerHTML = '';
 
@@ -193,13 +416,19 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 btn.title = notebook.description;
             }
 
-            const dotHtml = notebook.area_color
-                ? `<span class="area-dot" style="background-color: ${sanitizeColor(notebook.area_color)};"></span>`
-                : '';
+            let areaMarkup = '';
+            if (showingAllAreas && notebook.area_name) {
+                areaMarkup = `<span class="notebook-chip-area">
+                    <span class="area-dot" style="background-color: ${sanitizeColor(notebook.area_color)};"></span>
+                    <span>${escapeHtml(notebook.area_name)}</span>
+                </span>`;
+            } else if (notebook.area_color) {
+                areaMarkup = `<span class="area-dot" style="background-color: ${sanitizeColor(notebook.area_color)};"></span>`;
+            }
 
             btn.innerHTML = `
-                ${dotHtml}
                 <span class="notebook-chip-title">${escapeHtml(notebook.title)}</span>
+                ${areaMarkup}
                 <span class="notebook-chip-count">${Number(notebook.pages_count || 0)}</span>
             `;
 
@@ -225,8 +454,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             wrap.appendChild(editBtn);
             dom.notebooksList.appendChild(wrap);
         });
-
-        updateNewNoteButtonLabel();
     }
 
     async function loadNotebooks() {
@@ -275,7 +502,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 ? 'Sin coincidencias para tu búsqueda.'
                 : state.selectedNotebookId !== null
                     ? 'Este cuaderno aún no tiene páginas.'
-                    : 'No hay notas en esta vista.';
+                    : 'No hay páginas en esta vista.';
             dom.notesList.appendChild(empty);
             return;
         }
@@ -292,7 +519,12 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
             const isPinned = Number(note.is_pinned) === 1;
             const pinBadge = isPinned
-                ? '<span class="note-pin-indicator" title="Nota fijada">&#9733;</span>'
+                ? '<span class="note-pin-indicator" title="Página fijada">&#9733;</span>'
+                : '';
+
+            const previewText = extractPlainTextPreview(note.content_md);
+            const previewHtml = previewText
+                ? `<div class="note-list-preview">${escapeHtml(previewText)}</div>`
                 : '';
 
             const areaBadge = note.area_name
@@ -311,6 +543,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                     <span class="note-list-item-title">${escapeHtml(note.title)}</span>
                     ${pinBadge}
                 </div>
+                ${previewHtml}
                 <div class="note-list-item-meta">
                     ${areaBadge}
                     ${notebookBadge}
@@ -331,7 +564,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         if (items.length === 0) {
             const empty = document.createElement('span');
             empty.className = 'backlinks-empty';
-            empty.textContent = 'Ninguna nota enlaza todavía a esta nota.';
+            empty.textContent = 'Ninguna página enlaza todavía a esta página.';
             dom.backlinksList.appendChild(empty);
             return;
         }
@@ -350,14 +583,85 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         const pinned = Number(isPinned) === 1;
         dom.pinBtn.classList.toggle('is-pinned', pinned);
         dom.pinBtn.setAttribute('aria-pressed', pinned ? 'true' : 'false');
-        dom.pinBtn.title = pinned ? 'Desfijar nota' : 'Fijar nota';
+        dom.pinBtn.title = pinned ? 'Desfijar página' : 'Fijar página';
         dom.pinBtn.textContent = pinned ? '★ Fijada' : '☆ Fijar';
     }
 
-    function renderActiveNote() {
+    async function destroyEditor() {
+        const instance = state.editorInstance;
+        state.editorInstance = null;
+
+        if (!instance) {
+            dom.editorHolder.innerHTML = '';
+            return;
+        }
+
+        try {
+            if (instance.isReady) {
+                await instance.isReady;
+            }
+            if (typeof instance.destroy === 'function') {
+                instance.destroy();
+            }
+        } catch {
+            // Limpiar el DOM aunque la instancia anterior ya se haya desmontado
+        } finally {
+            dom.editorHolder.innerHTML = '';
+        }
+    }
+
+    async function mountEditor(rawContent) {
+        const token = ++state.editorLoadToken;
+        state.isHydratingEditor = true;
+
+        await destroyEditor();
+
+        if (token !== state.editorLoadToken) {
+            return;
+        }
+
+        if (typeof window.EditorJS !== 'function') {
+            state.isHydratingEditor = false;
+            showToast('No se pudo cargar Editor.js desde el CDN.', 'error');
+            return;
+        }
+
+        const initialData = parseContentToEditorData(rawContent);
+
+        const editor = new window.EditorJS({
+            holder: 'editorjs',
+            autofocus: false,
+            placeholder: 'Escribe aquí o pulsa + para añadir bloques (títulos, listas, código, citas, tablas)...',
+            tools: buildEditorTools(),
+            data: initialData,
+            onChange: () => {
+                if (state.isHydratingEditor || token !== state.editorLoadToken) {
+                    return;
+                }
+                scheduleAutosave();
+            },
+        });
+
+        state.editorInstance = editor;
+
+        try {
+            await editor.isReady;
+        } catch (error) {
+            if (token === state.editorLoadToken) {
+                showToast(`Error iniciando el editor: ${error?.message || error}`, 'error');
+            }
+        } finally {
+            if (token === state.editorLoadToken) {
+                state.isHydratingEditor = false;
+            }
+        }
+    }
+
+    async function renderActiveNote() {
         if (!state.activeNote) {
             dom.editorShell.hidden = true;
             dom.emptyState.hidden = false;
+            await destroyEditor();
             return;
         }
 
@@ -367,11 +671,11 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         dom.titleInput.value = state.activeNote.title || '';
         dom.areaSelect.value = state.activeNote.area_id ? String(state.activeNote.area_id) : '';
         dom.notebookSelect.value = state.activeNote.notebook_id ? String(state.activeNote.notebook_id) : '';
-        dom.contentInput.value = state.activeNote.content_md || '';
         updatePinButton(state.activeNote.is_pinned);
-        dom.preview.innerHTML = renderMarkdown(state.activeNote.content_md || '');
         renderBacklinks(state.activeNote.backlinks);
         setSaveStatus('Guardado', 'saved');
+
+        await mountEditor(state.activeNote.content_md || '');
     }
 
     function syncNoteInList(updatedNote) {
@@ -426,11 +730,24 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             : null;
         const nextNotebookId = dom.notebookSelect.value ? Number(dom.notebookSelect.value) : null;
 
+        let serializedContent = state.activeNote.content_md || '';
+        if (state.editorInstance && !state.isHydratingEditor) {
+            try {
+                await state.editorInstance.isReady;
+                const savedOutput = await state.editorInstance.save();
+                serializedContent = JSON.stringify(savedOutput);
+            } catch (error) {
+                setSaveStatus('Error al leer bloques', 'error');
+                showToast(`No se pudo leer el contenido: ${error.message}`, 'error');
+                return;
+            }
+        }
+
         const payload = {
             title,
             area_id: dom.areaSelect.value ? Number(dom.areaSelect.value) : null,
             notebook_id: nextNotebookId,
-            content_md: dom.contentInput.value,
+            content_md: serializedContent,
             is_pinned: Number(state.activeNote.is_pinned) === 1 ? 1 : 0,
         };
 
@@ -453,7 +770,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         } catch (error) {
             state.dirty = true;
             setSaveStatus('Error al guardar', 'error');
-            showToast(`No se pudo guardar la nota: ${error.message}`, 'error');
+            showToast(`No se pudo guardar la página: ${error.message}`, 'error');
         } finally {
             state.isSaving = false;
         }
@@ -501,7 +818,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 await openNoteById(state.notes[0].id);
             }
         } catch (error) {
-            showToast(`Error cargando notas: ${error.message}`, 'error');
+            showToast(`Error cargando páginas: ${error.message}`, 'error');
         }
     }
 
@@ -516,10 +833,10 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             const fullNote = await fetchNote({ id });
             state.activeNote = fullNote;
             state.dirty = false;
-            renderActiveNote();
             renderNotesList();
+            await renderActiveNote();
         } catch (error) {
-            showToast(`No se pudo abrir la nota: ${error.message}`, 'error');
+            showToast(`No se pudo abrir la página: ${error.message}`, 'error');
         }
     }
 
@@ -534,34 +851,36 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         const selectedNotebook = targetNotebookId !== null
             ? state.notebooks.find((nb) => Number(nb.id) === Number(targetNotebookId))
             : null;
-        const resolvedTitle = customTitle || (targetNotebookId !== null ? 'Página sin título' : 'Nota sin título');
+        const resolvedTitle = customTitle || 'Página sin título';
         const resolvedAreaId = selectedNotebook?.area_id
             ? Number(selectedNotebook.area_id)
             : getAreaFilter();
+
+        const serializedInitial = initialContent
+            ? JSON.stringify(parseContentToEditorData(initialContent))
+            : JSON.stringify({ time: Date.now(), blocks: [] });
 
         try {
             const created = await createNote({
                 title: resolvedTitle,
                 area_id: resolvedAreaId,
                 notebook_id: targetNotebookId,
-                content_md: initialContent,
+                content_md: serializedInitial,
                 is_pinned: 0,
             });
 
             state.activeNote = created;
             state.dirty = false;
             await Promise.all([loadNotesList(), loadNotebooks()]);
-            renderActiveNote();
             renderNotesList();
+            await renderActiveNote();
 
             if (!customTitle) {
                 dom.titleInput.focus();
                 dom.titleInput.select();
-            } else {
-                dom.contentInput.focus();
             }
         } catch (error) {
-            showToast(`No se pudo crear la nota: ${error.message}`, 'error');
+            showToast(`No se pudo crear la página: ${error.message}`, 'error');
         }
     }
 
@@ -570,7 +889,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             return;
         }
 
-        const confirmed = window.confirm(`¿Eliminar la nota "${state.activeNote.title}" de forma permanente?`);
+        const confirmed = window.confirm(`¿Eliminar la página "${state.activeNote.title}" de forma permanente?`);
         if (!confirmed) {
             return;
         }
@@ -584,58 +903,14 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         try {
             await deleteNote(state.activeNote.id);
             state.activeNote = null;
-            showToast('Nota eliminada');
+            showToast('Página eliminada');
             await Promise.all([
                 loadNotesList({ selectFirstIfEmpty: true }),
                 loadNotebooks(),
             ]);
-            renderActiveNote();
+            await renderActiveNote();
         } catch (error) {
-            showToast(`No se pudo eliminar la nota: ${error.message}`, 'error');
-        }
-    }
-
-    async function handleWikilinkClick(targetName) {
-        const cleanTarget = String(targetName || '').trim();
-        if (!cleanTarget) {
-            return;
-        }
-
-        await flushPendingSave();
-
-        const targetLower = cleanTarget.toLowerCase();
-        let match = state.notes.find(
-            (n) =>
-                String(n.title || '').toLowerCase() === targetLower ||
-                String(n.slug || '').toLowerCase() === targetLower
-        );
-
-        if (!match) {
-            try {
-                const allMatches = await fetchNotes({ q: cleanTarget });
-                match = allMatches.find(
-                    (n) =>
-                        String(n.title || '').toLowerCase() === targetLower ||
-                        String(n.slug || '').toLowerCase() === targetLower
-                );
-            } catch (error) {
-                showToast(`Error buscando nota enlazada: ${error.message}`, 'error');
-                return;
-            }
-        }
-
-        if (match) {
-            await openNoteById(match.id);
-            return;
-        }
-
-        const createConfirm = window.confirm(
-            `La nota "[[${cleanTarget}]]" no existe todavía. ¿Quieres crearla y abrirla ahora?`
-        );
-        if (createConfirm) {
-            await createAndOpenNote(cleanTarget, `# ${cleanTarget}\n\n`, {
-                ignoreSelectedNotebook: true,
-            });
+            showToast(`No se pudo eliminar la página: ${error.message}`, 'error');
         }
     }
 
@@ -702,7 +977,9 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 const refreshedActive = await fetchNote({ id: state.activeNote.id }).catch(() => null);
                 if (refreshedActive) {
                     state.activeNote = refreshedActive;
-                    renderActiveNote();
+                    dom.areaSelect.value = refreshedActive.area_id ? String(refreshedActive.area_id) : '';
+                    dom.notebookSelect.value = refreshedActive.notebook_id ? String(refreshedActive.notebook_id) : '';
+                    renderBacklinks(refreshedActive.backlinks);
                 }
             }
         } catch (error) {
@@ -731,7 +1008,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             if (state.activeNote && Number(state.activeNote.notebook_id) === deletedId) {
                 state.activeNote.notebook_id = null;
                 state.activeNote.notebook_title = null;
-                renderActiveNote();
+                dom.notebookSelect.value = '';
             }
             closeNotebookModal();
             showToast('Cuaderno eliminado');
@@ -742,8 +1019,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     }
 
     function bindEvents() {
-        applyMode(state.mode);
-
         dom.allNotesNotebookBtn.addEventListener('click', () => selectNotebook(null));
         dom.newNotebookBtn.addEventListener('click', openCreateNotebookModal);
         dom.notebookForm.addEventListener('submit', handleNotebookFormSubmit);
@@ -778,11 +1053,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
         dom.titleInput.addEventListener('input', scheduleAutosave);
 
-        dom.contentInput.addEventListener('input', () => {
-            dom.preview.innerHTML = renderMarkdown(dom.contentInput.value);
-            scheduleAutosave();
-        });
-
         dom.areaSelect.addEventListener('change', () => {
             if (!state.activeNote) {
                 return;
@@ -810,19 +1080,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         });
 
         dom.deleteBtn.addEventListener('click', handleDeleteActiveNote);
-
-        dom.modeGroup.querySelectorAll('.filter-pill').forEach((btn) => {
-            btn.addEventListener('click', () => applyMode(btn.dataset.mode));
-        });
-
-        dom.preview.addEventListener('click', (event) => {
-            const wikilink = event.target.closest('.md-wikilink');
-            if (!wikilink) {
-                return;
-            }
-            event.preventDefault();
-            handleWikilinkClick(wikilink.dataset.wikilink);
-        });
     }
 
     bindEvents();
@@ -834,7 +1091,9 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             if (!state.initialized) {
                 state.initialized = true;
                 await loadNotesList({ selectFirstIfEmpty: true });
-                renderActiveNote();
+                if (!state.activeNote) {
+                    await renderActiveNote();
+                }
             } else {
                 await loadNotesList();
             }

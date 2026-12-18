@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+require_once dirname(__DIR__) . '/config/auth.php';
+requireAuthApi();
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method !== 'GET') {

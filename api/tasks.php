@@ -4,6 +4,9 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+require_once dirname(__DIR__) . '/config/auth.php';
+requireAuthApi();
+
 require_once dirname(__DIR__) . '/config/db.php';
 
 const ALLOWED_STATUSES = ['inbox', 'week', 'doing', 'waiting', 'done'];

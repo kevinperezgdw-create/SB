@@ -8,6 +8,7 @@ const LINKS_ENDPOINT = 'api/links.php';
  */
 async function request(url, options = {}) {
     const config = {
+        credentials: 'same-origin',
         headers: {
             Accept: 'application/json',
             ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -17,6 +18,11 @@ async function request(url, options = {}) {
     };
 
     const response = await fetch(url, config);
+    if (response.status === 401) {
+        window.location.href = 'login.php';
+        throw new Error('Sesión expirada o no autorizada.');
+    }
+
     const payload = await response.json().catch(() => null);
 
     if (!response.ok || !payload || payload.status === 'error') {

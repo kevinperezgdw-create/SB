@@ -1,7 +1,11 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/config/auth.php';
+requireAuthWeb();
+
 $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
+$authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -59,8 +63,12 @@ $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
                 </section>
 
                 <footer class="sidebar-footer">
-                    <span>Entorno activo</span>
-                    <span>PHP <?= $phpVersion ?></span>
+                    <div class="sidebar-footer-meta">
+                        <span><?= $authUser ?></span>
+                        <span class="sidebar-footer-sep">·</span>
+                        <span>PHP <?= $phpVersion ?></span>
+                    </div>
+                    <a href="logout.php" class="logout-link">Cerrar sesión</a>
                 </footer>
             </div>
         </aside>

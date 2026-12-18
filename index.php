@@ -39,7 +39,6 @@ $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
                             <path d="M14 2v6h6M8 13h8M8 17h5"></path>
                         </svg>
                         <span>Notas</span>
-                        <span class="nav-pill">Fase 3</span>
                     </button>
                     <button type="button" class="nav-item" data-module="links">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -157,11 +156,56 @@ $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
             </main>
 
             <section class="module-view" id="view-notes" hidden>
-                <div class="placeholder-view">
-                    <div class="placeholder-card">
-                        <span class="placeholder-tag">Próximamente en Fase 3</span>
-                        <h2>Notas en Markdown</h2>
-                        <p>Aquí podrás redactar notas conectadas estilo Obsidian con enlaces internos y organización por áreas.</p>
+                <div class="notes-workspace" id="notesWorkspace">
+                    <aside class="notes-list-pane" aria-label="Listado de notas">
+                        <div class="notes-list-toolbar">
+                            <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Buscar notas o contenido..." aria-label="Buscar notas">
+                            <button type="button" class="btn-primary btn-sm" id="newNoteBtn">+ Nueva nota</button>
+                        </div>
+                        <div class="notes-list" id="notesList"></div>
+                    </aside>
+
+                    <div class="notes-editor-pane">
+                        <div class="notes-empty-state" id="noteEmptyState">
+                            <div class="placeholder-card">
+                                <span class="placeholder-tag">Obsidian Markdown</span>
+                                <h2>Selecciona o crea una nota</h2>
+                                <p>Redacta conocimiento en Markdown, enlaza notas con <code>[[Título]]</code> y navega por sus backlinks.</p>
+                                <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera nota</button>
+                            </div>
+                        </div>
+
+                        <div class="note-editor-shell" id="noteEditorShell" hidden>
+                            <header class="note-editor-header">
+                                <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la nota..." aria-label="Título de la nota">
+                                <div class="note-editor-controls">
+                                    <select id="noteAreaSelect" class="note-area-select" aria-label="Área de la nota">
+                                        <option value="">Sin área</option>
+                                    </select>
+                                    <button type="button" class="btn-secondary btn-sm" id="notePinBtn" aria-pressed="false">☆ Fijar</button>
+                                    <div class="priority-filter-group" id="noteModeGroup" role="group" aria-label="Modo de visualización">
+                                        <button type="button" class="filter-pill" data-mode="edit">Editar</button>
+                                        <button type="button" class="filter-pill is-active" data-mode="split">Dividida</button>
+                                        <button type="button" class="filter-pill" data-mode="preview">Vista previa</button>
+                                    </div>
+                                    <span class="note-save-status note-save-status--saved" id="noteSaveStatus">Guardado</span>
+                                    <button type="button" class="btn-danger btn-sm" id="noteDeleteBtn">Eliminar</button>
+                                </div>
+                            </header>
+
+                            <div class="note-editor-body" id="noteEditorBody" data-mode="split">
+                                <textarea id="noteContentInput" class="note-markdown-input" placeholder="Escribe en Markdown... Usa [[Nombre de nota]] para enlazar internamente." aria-label="Contenido en Markdown"></textarea>
+                                <article id="notePreview" class="note-preview markdown-body" aria-label="Vista previa Markdown"></article>
+                            </div>
+
+                            <footer class="note-backlinks-panel" aria-label="Backlinks">
+                                <div class="note-backlinks-header">
+                                    <span>Backlinks</span>
+                                    <span class="column-count" id="backlinksCount">0</span>
+                                </div>
+                                <div class="note-backlinks-list" id="noteBacklinksList"></div>
+                            </footer>
+                        </div>
                     </div>
                 </div>
             </section>

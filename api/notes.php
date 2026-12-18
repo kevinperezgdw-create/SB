@@ -96,7 +96,7 @@ function parseNullableNotebookId(PDO $pdo, mixed $raw): ?int
     return $notebookId;
 }
 
-function parseBooleanFlag(mixed $raw): int
+function parseBooleanFlag(mixed $raw, string $fieldName = 'is_pinned'): int
 {
     if (is_bool($raw)) {
         return $raw ? 1 : 0;
@@ -112,8 +112,29 @@ function parseBooleanFlag(mixed $raw): int
 
     sendJson(400, [
         'status' => 'error',
-        'message' => 'El campo is_pinned debe ser booleano o 0/1.',
+        'message' => "El campo {$fieldName} debe ser booleano o 0/1.",
     ]);
+}
+
+function buildQuickNoteTitle(string $contentMd): string
+{
+    $lines = preg_split('/\R/u', $contentMd) ?: [];
+    foreach ($lines as $line) {
+        $clean = trim($line);
+        if ($clean === '') {
+            continue;
+        }
+        $clean = preg_replace('/^[#>*`\-\[\]xX\s]+/u', '', $clean) ?? $clean;
+        $clean = preg_replace('/\s+/u', ' ', trim($clean)) ?? '';
+        if ($clean !== '') {
+            if (mb_strlen($clean) > 60) {
+                return rtrim(mb_substr($clean, 0, 57)) . '...';
+            }
+            return $clean;
+        }
+    }
+
+    return 'Nota rápida ' . date('Y-m-d H:i');
 }
 
 function escapeLike(string $value): string
@@ -199,6 +220,7 @@ function fetchNoteById(PDO $pdo, int $id): ?array
             n.slug,
             n.content_md,
             n.is_pinned,
+            n.is_quick,
             n.created_at,
             n.updated_at,
             a.name AS area_name,
@@ -216,7 +238,13 @@ function fetchNoteById(PDO $pdo, int $id): ?array
     $stmt->execute([':id' => $id]);
     $row = $stmt->fetch();
 
-    return $row !== false ? $row : null;
+    if ($row === false) {
+        return null;
+    }
+
+    $row['is_pinned'] = (int) $row['is_pinned'];
+    $row['is_quick'] = (int) $row['is_quick'];
+    return $row;
 }
 
 function fetchNoteBySlug(PDO $pdo, string $slug): ?array
@@ -230,6 +258,7 @@ function fetchNoteBySlug(PDO $pdo, string $slug): ?array
             n.slug,
             n.content_md,
             n.is_pinned,
+            n.is_quick,
             n.created_at,
             n.updated_at,
             a.name AS area_name,
@@ -247,7 +276,13 @@ function fetchNoteBySlug(PDO $pdo, string $slug): ?array
     $stmt->execute([':slug' => $slug]);
     $row = $stmt->fetch();
 
-    return $row !== false ? $row : null;
+    if ($row === false) {
+        return null;
+    }
+
+    $row['is_pinned'] = (int) $row['is_pinned'];
+    $row['is_quick'] = (int) $row['is_quick'];
+    return $row;
 }
 
 function fetchBacklinks(PDO $pdo, int $noteId, string $title, string $slug): array
@@ -363,6 +398,20 @@ try {
         $where = [];
         $params = [];
 
+        $isQuickFilter = 0;
+        if (isset($_GET['is_quick']) && $_GET['is_quick'] !== '') {
+            $rawQuick = (string) $_GET['is_quick'];
+            if ($rawQuick !== '0' && $rawQuick !== '1') {
+                sendJson(400, [
+                    'status' => 'error',
+                    'message' => 'El filtro is_quick debe ser 0 o 1.',
+                ]);
+            }
+            $isQuickFilter = (int) $rawQuick;
+        }
+        $where[] = 'n.is_quick = :is_quick';
+        $params[':is_quick'] = $isQuickFilter;
+
         if (isset($_GET['area_id']) && $_GET['area_id'] !== '') {
             $areaId = parsePositiveInt($_GET['area_id']);
             if ($areaId === null) {
@@ -403,6 +452,7 @@ try {
                 n.slug,
                 n.content_md,
                 n.is_pinned,
+                n.is_quick,
                 n.created_at,
                 n.updated_at,
                 a.name AS area_name,
@@ -418,30 +468,32 @@ try {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
 
-        $sql .= ' ORDER BY n.is_pinned DESC, n.updated_at DESC, n.id DESC';
+        $sql .= $isQuickFilter === 1
+            ? ' ORDER BY n.created_at DESC, n.id DESC'
+            : ' ORDER BY n.is_pinned DESC, n.updated_at DESC, n.id DESC';
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        foreach ($rows as &$row) {
+            $row['is_pinned'] = (int) $row['is_pinned'];
+            $row['is_quick'] = (int) $row['is_quick'];
+        }
+        unset($row);
 
         sendJson(200, [
             'status' => 'ok',
-            'data' => $stmt->fetchAll(),
+            'data' => $rows,
         ]);
     }
 
     if ($method === 'POST') {
         $body = readJsonBody();
-        $title = isset($body['title']) && is_string($body['title']) ? trim($body['title']) : '';
 
-        if ($title === '' || mb_strlen($title) > 255) {
-            sendJson(400, [
-                'status' => 'error',
-                'message' => 'El título es obligatorio y no puede superar los 255 caracteres.',
-            ]);
-        }
-
-        $areaId = parseNullableAreaId($pdo, $body['area_id'] ?? null);
-        $notebookId = parseNullableNotebookId($pdo, $body['notebook_id'] ?? null);
+        $isQuick = array_key_exists('is_quick', $body)
+            ? parseBooleanFlag($body['is_quick'], 'is_quick')
+            : 0;
 
         $contentMd = '';
         if (array_key_exists('content_md', $body) && $body['content_md'] !== null) {
@@ -454,15 +506,39 @@ try {
             $contentMd = $body['content_md'];
         }
 
+        $title = isset($body['title']) && is_string($body['title']) ? trim($body['title']) : '';
+
+        if ($isQuick === 1) {
+            if ($title === '' && trim($contentMd) === '') {
+                sendJson(400, [
+                    'status' => 'error',
+                    'message' => 'Escribe al menos un título o contenido para la nota rápida.',
+                ]);
+            }
+            if ($title === '') {
+                $title = buildQuickNoteTitle($contentMd);
+            }
+        }
+
+        if ($title === '' || mb_strlen($title) > 255) {
+            sendJson(400, [
+                'status' => 'error',
+                'message' => 'El título es obligatorio y no puede superar los 255 caracteres.',
+            ]);
+        }
+
+        $areaId = parseNullableAreaId($pdo, $body['area_id'] ?? null);
+        $notebookId = parseNullableNotebookId($pdo, $body['notebook_id'] ?? null);
+
         $isPinned = array_key_exists('is_pinned', $body)
-            ? parseBooleanFlag($body['is_pinned'])
+            ? parseBooleanFlag($body['is_pinned'], 'is_pinned')
             : 0;
 
         $slug = generateUniqueSlug($pdo, $title);
 
         $stmt = $pdo->prepare(
-            'INSERT INTO notes (area_id, notebook_id, title, slug, content_md, is_pinned)
-             VALUES (:area_id, :notebook_id, :title, :slug, :content_md, :is_pinned)'
+            'INSERT INTO notes (area_id, notebook_id, title, slug, content_md, is_pinned, is_quick)
+             VALUES (:area_id, :notebook_id, :title, :slug, :content_md, :is_pinned, :is_quick)'
         );
         $stmt->execute([
             ':area_id' => $areaId,
@@ -471,6 +547,7 @@ try {
             ':slug' => $slug,
             ':content_md' => $contentMd,
             ':is_pinned' => $isPinned,
+            ':is_quick' => $isQuick,
         ]);
 
         $newId = (int) $pdo->lastInsertId();
@@ -546,7 +623,12 @@ try {
 
         if (array_key_exists('is_pinned', $body)) {
             $setClauses[] = 'is_pinned = :is_pinned';
-            $params[':is_pinned'] = parseBooleanFlag($body['is_pinned']);
+            $params[':is_pinned'] = parseBooleanFlag($body['is_pinned'], 'is_pinned');
+        }
+
+        if (array_key_exists('is_quick', $body)) {
+            $setClauses[] = 'is_quick = :is_quick';
+            $params[':is_quick'] = parseBooleanFlag($body['is_quick'], 'is_quick');
         }
 
         if ($setClauses === []) {

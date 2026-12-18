@@ -8,6 +8,7 @@ import {
     deleteTask,
 } from './api.js';
 import { initNotesModule } from './notes.js';
+import { initQuickNotesModule } from './quick-notes.js';
 import { initLinksModule } from './links.js';
 
 const STATUSES = ['inbox', 'week', 'doing', 'waiting', 'done'];
@@ -32,6 +33,7 @@ const state = {
 };
 
 let notesController = null;
+let quickNotesController = null;
 let linksController = null;
 
 const dom = {
@@ -61,6 +63,7 @@ const dom = {
     views: {
         tasks: document.getElementById('view-tasks'),
         notes: document.getElementById('view-notes'),
+        'quick-notes': document.getElementById('view-quick-notes'),
         links: document.getElementById('view-links'),
     },
     kanbanBoard: document.getElementById('kanbanBoard'),
@@ -163,15 +166,19 @@ function switchModule(moduleName) {
     const titles = {
         tasks: 'Tareas',
         notes: 'Notas',
+        'quick-notes': 'Notas Rápidas',
         links: 'Enlaces',
     };
     dom.viewTitle.textContent = titles[moduleName] || 'Tareas';
     dom.topbarTasksActions.hidden = moduleName !== 'tasks';
     dom.activeTasksCount.hidden = moduleName !== 'tasks';
-    dom.activeAreaChip.hidden = state.filters.areaId === null;
+    dom.activeAreaChip.hidden =
+        moduleName === 'quick-notes' || state.filters.areaId === null;
 
     if (moduleName === 'notes' && notesController) {
         notesController.onActivate();
+    } else if (moduleName === 'quick-notes' && quickNotesController) {
+        quickNotesController.onActivate();
     } else if (moduleName === 'links' && linksController) {
         linksController.onActivate();
     }
@@ -204,6 +211,9 @@ function renderAreasSidebar() {
         btn.addEventListener('click', () => {
             const clickedId = Number(area.id);
             state.filters.areaId = state.filters.areaId === clickedId ? null : clickedId;
+            if (state.activeModule === 'quick-notes') {
+                switchModule('notes');
+            }
             updateAreaFilterUI();
             loadTasks();
             if (notesController) {
@@ -350,7 +360,7 @@ function updateAreaFilterUI() {
         btn.classList.toggle('is-active', Number(btn.dataset.areaId) === selectedId);
     });
 
-    if (selectedId === null) {
+    if (selectedId === null || state.activeModule === 'quick-notes') {
         dom.activeAreaChip.hidden = true;
         dom.activeAreaChip.innerHTML = '';
         return;
@@ -657,6 +667,16 @@ async function init() {
         showToast,
     });
 
+    quickNotesController = initQuickNotesModule({
+        getAreas: () => state.areas,
+        showToast,
+        onAssignedToNotes: () => {
+            if (notesController) {
+                notesController.onAreaFilterChange(state.filters.areaId);
+            }
+        },
+    });
+
     linksController = initLinksModule({
         getAreas: () => state.areas,
         getAreaFilter: () => state.filters.areaId,
@@ -755,6 +775,9 @@ async function init() {
         if (notesController) {
             notesController.onAreasLoaded(state.areas);
         }
+        if (quickNotesController) {
+            quickNotesController.onAreasLoaded(state.areas);
+        }
         if (linksController) {
             linksController.onAreasLoaded(state.areas);
         }
@@ -762,7 +785,10 @@ async function init() {
         showToast(`Error cargando áreas: ${error.message}`, 'error');
     }
 
-    await loadTasks();
+    await Promise.all([
+        loadTasks(),
+        quickNotesController ? quickNotesController.refreshCount() : Promise.resolve(),
+    ]);
 }
 
 init();

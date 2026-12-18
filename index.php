@@ -44,6 +44,13 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
                         </svg>
                         <span>Notas</span>
                     </button>
+                    <button type="button" class="nav-item" data-module="quick-notes">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+                        </svg>
+                        <span>Notas Rápidas</span>
+                        <span class="nav-count" id="quickNotesCount" hidden>0</span>
+                    </button>
                     <button type="button" class="nav-item" data-module="links">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
@@ -231,6 +238,36 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
                                 </footer>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module-view" id="view-quick-notes" hidden>
+                <div class="quick-notes-workspace">
+                    <div class="quick-capture-card">
+                        <input
+                            type="text"
+                            id="quickNoteTitleInput"
+                            class="quick-capture-title"
+                            maxlength="255"
+                            placeholder="Título opcional (si lo dejas vacío se toma la primera línea)..."
+                            aria-label="Título opcional de nota rápida"
+                        >
+                        <textarea
+                            id="quickNoteContentInput"
+                            class="quick-capture-textarea"
+                            rows="4"
+                            placeholder="Vuelca aquí cualquier idea, comando, snippet o recordatorio al instante..."
+                            aria-label="Contenido de nota rápida"
+                        ></textarea>
+                        <div class="quick-capture-footer">
+                            <span class="quick-capture-hint">Atajo: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> para guardar</span>
+                            <button type="button" class="btn-primary" id="quickNoteSaveBtn">Guardar nota rápida</button>
+                        </div>
+                    </div>
+
+                    <div class="quick-notes-grid-scroll">
+                        <div class="quick-notes-grid" id="quickNotesGrid"></div>
                     </div>
                 </div>
             </section>
@@ -462,6 +499,45 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="notebookCancelBtn">Cancelar</button>
                         <button type="submit" class="btn-primary">Guardar</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Asignar Nota Rápida -->
+    <div class="modal-backdrop" id="assignQuickNoteModal" role="dialog" aria-modal="true" aria-labelledby="assignQuickNoteTitleHeading" hidden>
+        <div class="modal-card modal-card--sm">
+            <header class="modal-header">
+                <h2 id="assignQuickNoteTitleHeading">Clasificar nota rápida</h2>
+                <button type="button" class="icon-btn" id="assignQuickNoteCloseBtn" aria-label="Cerrar modal">&times;</button>
+            </header>
+            <form class="modal-form" id="assignQuickNoteForm">
+                <input type="hidden" id="assignQuickNoteId" value="">
+
+                <div class="form-field">
+                    <label for="assignQuickNoteTitle">Título</label>
+                    <input type="text" id="assignQuickNoteTitle" maxlength="255" required>
+                </div>
+
+                <div class="form-field">
+                    <label for="assignQuickNoteArea">Área destino</label>
+                    <select id="assignQuickNoteArea">
+                        <option value="">Sin área</option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="assignQuickNoteNotebook">Cuaderno (opcional)</label>
+                    <select id="assignQuickNoteNotebook">
+                        <option value="">Sin cuaderno</option>
+                    </select>
+                </div>
+
+                <footer class="modal-footer">
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="assignQuickNoteCancelBtn">Cancelar</button>
+                        <button type="submit" class="btn-primary">Mover a Notas</button>
                     </div>
                 </footer>
             </form>

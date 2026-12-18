@@ -92,13 +92,16 @@ export function deleteTask(id) {
     });
 }
 
-export function fetchNotes({ areaId = null, notebookId = null, q = '' } = {}) {
+export function fetchNotes({ areaId = null, notebookId = null, isQuick = null, q = '' } = {}) {
     const params = new URLSearchParams();
     if (areaId !== null && areaId !== '') {
         params.set('area_id', String(areaId));
     }
     if (notebookId !== null && notebookId !== '') {
         params.set('notebook_id', String(notebookId));
+    }
+    if (isQuick !== null && isQuick !== '') {
+        params.set('is_quick', isQuick ? '1' : '0');
     }
     if (q && q.trim() !== '') {
         params.set('q', q.trim());

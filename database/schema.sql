@@ -36,12 +36,14 @@ CREATE TABLE IF NOT EXISTS notes (
     slug VARCHAR(191) NOT NULL,
     content_md LONGTEXT NULL,
     is_pinned TINYINT(1) NOT NULL DEFAULT 0,
+    is_quick TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_notes_slug (slug),
     KEY idx_notes_area_id (area_id),
     KEY idx_notes_notebook_id (notebook_id),
     KEY idx_notes_is_pinned (is_pinned),
+    KEY idx_notes_is_quick (is_quick),
     KEY idx_notes_updated_at (updated_at),
     CONSTRAINT fk_notes_area
         FOREIGN KEY (area_id) REFERENCES areas (id)

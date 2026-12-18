@@ -46,7 +46,6 @@ $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
                             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                         </svg>
                         <span>Enlaces</span>
-                        <span class="nav-pill">Fase 4</span>
                     </button>
                 </nav>
 
@@ -211,11 +210,27 @@ $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
             </section>
 
             <section class="module-view" id="view-links" hidden>
-                <div class="placeholder-view">
-                    <div class="placeholder-card">
-                        <span class="placeholder-tag">Próximamente en Fase 4</span>
-                        <h2>Biblioteca de Enlaces</h2>
-                        <p>Aquí centralizarás herramientas, accesos frecuentes y referencias técnicas organizadas por área.</p>
+                <div class="links-workspace" id="linksWorkspace">
+                    <div class="links-toolbar">
+                        <div class="links-toolbar-filters">
+                            <input type="search" id="linkSearchInput" class="links-search-input" placeholder="Buscar por título, herramienta, URL o notas..." aria-label="Buscar enlaces">
+                            <select id="linkToolFilter" class="links-tool-select" aria-label="Filtrar por herramienta">
+                                <option value="">Todas las herramientas</option>
+                                <option value="Gemini">Gemini</option>
+                                <option value="NotebookLM">NotebookLM</option>
+                                <option value="Google Drive">Google Drive</option>
+                                <option value="Google Docs/Sheets">Google Docs/Sheets</option>
+                                <option value="WordPress / Servidor">WordPress / Servidor</option>
+                                <option value="NOC / Código">NOC / Código</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                            <span class="active-count-badge" id="linksCountBadge">0 recursos</span>
+                        </div>
+                        <button type="button" class="btn-primary" id="newLinkBtn">+ Nuevo enlace</button>
+                    </div>
+
+                    <div class="links-grid-scroll">
+                        <div class="links-grid" id="linksGrid"></div>
                     </div>
                 </div>
             </section>
@@ -280,6 +295,63 @@ $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
                     <button type="button" class="btn-danger" id="taskDeleteBtn" hidden>Eliminar</button>
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="taskCancelBtn">Cancelar</button>
+                        <button type="submit" class="btn-primary">Guardar</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Enlace -->
+    <div class="modal-backdrop" id="linkModal" role="dialog" aria-modal="true" aria-labelledby="linkModalTitle" hidden>
+        <div class="modal-card">
+            <header class="modal-header">
+                <h2 id="linkModalTitle">Nuevo enlace</h2>
+                <button type="button" class="icon-btn" id="linkModalCloseBtn" aria-label="Cerrar modal">&times;</button>
+            </header>
+            <form class="modal-form" id="linkForm">
+                <input type="hidden" id="linkId" value="">
+
+                <div class="form-field">
+                    <label for="linkTitle">Título</label>
+                    <input type="text" id="linkTitle" name="title" maxlength="255" placeholder="Ej. NotebookLM Arquitectura NOC" required>
+                </div>
+
+                <div class="form-field">
+                    <label for="linkUrl">URL</label>
+                    <input type="url" id="linkUrl" name="url" maxlength="2048" placeholder="https://..." required>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="linkTool">Herramienta</label>
+                        <select id="linkTool" name="tool">
+                            <option value="Gemini">Gemini</option>
+                            <option value="NotebookLM">NotebookLM</option>
+                            <option value="Google Drive">Google Drive</option>
+                            <option value="Google Docs/Sheets">Google Docs/Sheets</option>
+                            <option value="WordPress / Servidor">WordPress / Servidor</option>
+                            <option value="NOC / Código">NOC / Código</option>
+                            <option value="Otro">Otro</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="linkArea">Área</label>
+                        <select id="linkArea" name="area_id">
+                            <option value="">Sin área</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="linkNotes">Notas</label>
+                    <textarea id="linkNotes" name="notes" placeholder="Descripción breve, contexto o credenciales de referencia (sin secretos)..."></textarea>
+                </div>
+
+                <footer class="modal-footer">
+                    <button type="button" class="btn-danger" id="linkDeleteBtn" hidden>Eliminar</button>
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="linkCancelBtn">Cancelar</button>
                         <button type="submit" class="btn-primary">Guardar</button>
                     </div>
                 </footer>

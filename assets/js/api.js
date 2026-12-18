@@ -1,6 +1,7 @@
 const AREAS_ENDPOINT = 'api/areas.php';
 const TASKS_ENDPOINT = 'api/tasks.php';
 const NOTES_ENDPOINT = 'api/notes.php';
+const LINKS_ENDPOINT = 'api/links.php';
 
 /**
  * Ejecuta una petición JSON y devuelve la propiedad `data` de la respuesta.
@@ -112,6 +113,45 @@ export function updateNote(id, noteData) {
 
 export function deleteNote(id) {
     const url = `${NOTES_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'DELETE',
+    });
+}
+
+export function fetchLinks({ areaId = null, tool = '', q = '' } = {}) {
+    const params = new URLSearchParams();
+    if (areaId !== null && areaId !== '') {
+        params.set('area_id', String(areaId));
+    }
+    if (tool && tool.trim() !== '') {
+        params.set('tool', tool.trim());
+    }
+    if (q && q.trim() !== '') {
+        params.set('q', q.trim());
+    }
+
+    const query = params.toString();
+    const url = query ? `${LINKS_ENDPOINT}?${query}` : LINKS_ENDPOINT;
+    return request(url, { method: 'GET' });
+}
+
+export function createLink(linkData) {
+    return request(LINKS_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify(linkData),
+    });
+}
+
+export function updateLink(id, linkData) {
+    const url = `${LINKS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'PATCH',
+        body: JSON.stringify(linkData),
+    });
+}
+
+export function deleteLink(id) {
+    const url = `${LINKS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
     return request(url, {
         method: 'DELETE',
     });

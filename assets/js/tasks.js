@@ -6,6 +6,7 @@ import {
     deleteTask,
 } from './api.js';
 import { initNotesModule } from './notes.js';
+import { initLinksModule } from './links.js';
 
 const STATUSES = ['inbox', 'week', 'doing', 'waiting', 'done'];
 const PRIORITY_LABELS = {
@@ -28,6 +29,7 @@ const state = {
 };
 
 let notesController = null;
+let linksController = null;
 
 const dom = {
     appShell: document.getElementById('appShell'),
@@ -152,12 +154,12 @@ function switchModule(moduleName) {
     dom.viewTitle.textContent = titles[moduleName] || 'Tareas';
     dom.topbarTasksActions.hidden = moduleName !== 'tasks';
     dom.activeTasksCount.hidden = moduleName !== 'tasks';
-    dom.activeAreaChip.hidden =
-        (moduleName !== 'tasks' && moduleName !== 'notes') ||
-        state.filters.areaId === null;
+    dom.activeAreaChip.hidden = state.filters.areaId === null;
 
     if (moduleName === 'notes' && notesController) {
         notesController.onActivate();
+    } else if (moduleName === 'links' && linksController) {
+        linksController.onActivate();
     }
 
     closeMobileSidebar();
@@ -185,13 +187,13 @@ function renderAreasSidebar() {
         btn.addEventListener('click', () => {
             const clickedId = Number(area.id);
             state.filters.areaId = state.filters.areaId === clickedId ? null : clickedId;
-            if (state.activeModule !== 'tasks' && state.activeModule !== 'notes') {
-                switchModule('tasks');
-            }
             updateAreaFilterUI();
             loadTasks();
             if (notesController) {
                 notesController.onAreaFilterChange(state.filters.areaId);
+            }
+            if (linksController) {
+                linksController.onAreaFilterChange(state.filters.areaId);
             }
             closeMobileSidebar();
         });
@@ -226,10 +228,7 @@ function updateAreaFilterUI() {
         btn.classList.toggle('is-active', Number(btn.dataset.areaId) === selectedId);
     });
 
-    if (
-        selectedId === null ||
-        (state.activeModule !== 'tasks' && state.activeModule !== 'notes')
-    ) {
+    if (selectedId === null) {
         dom.activeAreaChip.hidden = true;
         dom.activeAreaChip.innerHTML = '';
         return;
@@ -255,6 +254,9 @@ function updateAreaFilterUI() {
         loadTasks();
         if (notesController) {
             notesController.onAreaFilterChange(null);
+        }
+        if (linksController) {
+            linksController.onAreaFilterChange(null);
         }
     });
 }
@@ -533,6 +535,12 @@ async function init() {
         showToast,
     });
 
+    linksController = initLinksModule({
+        getAreas: () => state.areas,
+        getAreaFilter: () => state.filters.areaId,
+        showToast,
+    });
+
     dom.sidebarToggleBtn.addEventListener('click', toggleSidebar);
     dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
 
@@ -542,13 +550,13 @@ async function init() {
 
     dom.allAreasBtn.addEventListener('click', () => {
         state.filters.areaId = null;
-        if (state.activeModule !== 'tasks' && state.activeModule !== 'notes') {
-            switchModule('tasks');
-        }
         updateAreaFilterUI();
         loadTasks();
         if (notesController) {
             notesController.onAreaFilterChange(null);
+        }
+        if (linksController) {
+            linksController.onAreaFilterChange(null);
         }
         closeMobileSidebar();
     });
@@ -593,6 +601,9 @@ async function init() {
         populateAreaSelect();
         if (notesController) {
             notesController.onAreasLoaded(state.areas);
+        }
+        if (linksController) {
+            linksController.onAreasLoaded(state.areas);
         }
     } catch (error) {
         showToast(`Error cargando áreas: ${error.message}`, 'error');

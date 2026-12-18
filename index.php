@@ -54,7 +54,10 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
                 </nav>
 
                 <section class="sidebar-section sidebar-section--scroll" aria-label="Filtros por Área">
-                    <span class="sidebar-label">Áreas</span>
+                    <div class="sidebar-label-row">
+                        <span class="sidebar-label">Áreas</span>
+                        <button type="button" class="sidebar-add-btn" id="newAreaBtn" title="Nueva área" aria-label="Nueva área">+</button>
+                    </div>
                     <button type="button" class="area-filter-btn is-active" id="allAreasBtn">
                         <span class="area-dot" style="background-color: #6366f1;"></span>
                         <span class="area-name">Todas las áreas</span>
@@ -360,6 +363,51 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
                     <button type="button" class="btn-danger" id="linkDeleteBtn" hidden>Eliminar</button>
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="linkCancelBtn">Cancelar</button>
+                        <button type="submit" class="btn-primary">Guardar</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Área -->
+    <div class="modal-backdrop" id="areaModal" role="dialog" aria-modal="true" aria-labelledby="areaModalTitle" hidden>
+        <div class="modal-card modal-card--sm">
+            <header class="modal-header">
+                <h2 id="areaModalTitle">Nueva área</h2>
+                <button type="button" class="icon-btn" id="areaModalCloseBtn" aria-label="Cerrar modal">&times;</button>
+            </header>
+            <form class="modal-form" id="areaForm">
+                <input type="hidden" id="areaId" value="">
+
+                <div class="form-field">
+                    <label for="areaName">Nombre del área</label>
+                    <input type="text" id="areaName" name="name" maxlength="100" placeholder="Ej. Proyectos Personales" required>
+                </div>
+
+                <div class="form-field">
+                    <label>Color identificador</label>
+                    <div class="color-swatches" id="areaColorSwatches" role="group" aria-label="Paleta rápida de colores">
+                        <button type="button" class="color-swatch" data-color="#3b82f6" style="background-color: #3b82f6;" aria-label="Azul"></button>
+                        <button type="button" class="color-swatch" data-color="#10b981" style="background-color: #10b981;" aria-label="Esmeralda"></button>
+                        <button type="button" class="color-swatch" data-color="#f59e0b" style="background-color: #f59e0b;" aria-label="Ámbar"></button>
+                        <button type="button" class="color-swatch" data-color="#ec4899" style="background-color: #ec4899;" aria-label="Rosa"></button>
+                        <button type="button" class="color-swatch" data-color="#8b5cf6" style="background-color: #8b5cf6;" aria-label="Violeta"></button>
+                        <button type="button" class="color-swatch is-selected" data-color="#6366f1" style="background-color: #6366f1;" aria-label="Índigo"></button>
+                        <button type="button" class="color-swatch" data-color="#06b6d4" style="background-color: #06b6d4;" aria-label="Cian"></button>
+                        <button type="button" class="color-swatch" data-color="#ef4444" style="background-color: #ef4444;" aria-label="Rojo"></button>
+                        <button type="button" class="color-swatch" data-color="#84cc16" style="background-color: #84cc16;" aria-label="Lima"></button>
+                        <button type="button" class="color-swatch" data-color="#f97316" style="background-color: #f97316;" aria-label="Naranja"></button>
+                    </div>
+                    <div class="color-custom-row">
+                        <input type="color" id="areaColorInput" class="color-input-native" value="#6366f1" aria-label="Selector de color">
+                        <input type="text" id="areaColorHex" class="color-hex-input" value="#6366f1" maxlength="7" pattern="^#[0-9a-fA-F]{6}$" placeholder="#6366f1" aria-label="Código hexadecimal">
+                    </div>
+                </div>
+
+                <footer class="modal-footer">
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="areaCancelBtn">Cancelar</button>
                         <button type="submit" class="btn-primary">Guardar</button>
                     </div>
                 </footer>

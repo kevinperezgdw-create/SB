@@ -37,6 +37,21 @@ export function fetchAreas() {
     return request(AREAS_ENDPOINT, { method: 'GET' });
 }
 
+export function createArea(areaData) {
+    return request(AREAS_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify(areaData),
+    });
+}
+
+export function updateArea(id, areaData) {
+    const url = `${AREAS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'PATCH',
+        body: JSON.stringify(areaData),
+    });
+}
+
 export function fetchTasks({ areaId = null, status = null, priority = null } = {}) {
     const params = new URLSearchParams();
     if (areaId !== null && areaId !== '') {

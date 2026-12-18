@@ -160,6 +160,36 @@ button {
     overflow-y: auto;
 }
 
+.sidebar-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.35rem 0.3rem 0.5rem;
+}
+
+.sidebar-label-row .sidebar-label {
+    padding: 0;
+}
+
+.sidebar-add-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    font-size: 0.95rem;
+    line-height: 1;
+    color: var(--text-muted);
+    border: 1px solid transparent;
+    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.sidebar-add-btn:hover {
+    color: var(--text-primary);
+    background-color: rgba(255, 255, 255, 0.06);
+    border-color: var(--border-subtle);
+}
+
 .sidebar-label {
     padding: 0 0.5rem 0.3rem;
     font-size: 0.7rem;
@@ -167,6 +197,39 @@ button {
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-muted);
+}
+
+.area-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.area-row .area-filter-btn {
+    padding-right: 2rem;
+}
+
+.area-edit-btn {
+    position: absolute;
+    right: 0.35rem;
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    color: var(--text-muted);
+    opacity: 0;
+    transition: opacity var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.area-row:hover .area-edit-btn,
+.area-row:focus-within .area-edit-btn {
+    opacity: 1;
+}
+
+.area-edit-btn:hover {
+    color: var(--text-primary);
+    background-color: rgba(255, 255, 255, 0.08);
 }
 
 .nav-item,
@@ -1554,7 +1617,60 @@ button {
     margin-top: 0.25rem;
 }
 
+.modal-card--sm {
+    max-width: 420px;
+}
+
+.color-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.color-swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.color-swatch:hover {
+    transform: scale(1.1);
+}
+
+.color-swatch.is-selected {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px var(--bg-sidebar);
+}
+
+.color-custom-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.35rem;
+}
+
+.color-input-native {
+    width: 42px !important;
+    height: 36px;
+    padding: 2px !important;
+    cursor: pointer;
+}
+
+.color-hex-input {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    text-transform: lowercase;
+}
+
 /* Responsive */
+@media (hover: none) {
+    .area-edit-btn {
+        opacity: 0.85;
+    }
+}
+
 @media (max-width: 960px) {
     .links-toolbar {
         align-items: stretch;

@@ -1,5 +1,7 @@
 import {
     fetchAreas,
+    createArea,
+    updateArea,
     fetchTasks,
     createTask,
     updateTask,
@@ -25,6 +27,7 @@ const state = {
         priority: '',
     },
     editingTaskId: null,
+    editingAreaId: null,
     draggedTaskId: null,
 };
 
@@ -38,6 +41,17 @@ const dom = {
     navItems: document.querySelectorAll('[data-module]'),
     areaFilters: document.getElementById('areaFilters'),
     allAreasBtn: document.getElementById('allAreasBtn'),
+    newAreaBtn: document.getElementById('newAreaBtn'),
+    areaModal: document.getElementById('areaModal'),
+    areaModalTitle: document.getElementById('areaModalTitle'),
+    areaModalCloseBtn: document.getElementById('areaModalCloseBtn'),
+    areaForm: document.getElementById('areaForm'),
+    areaIdInput: document.getElementById('areaId'),
+    areaNameInput: document.getElementById('areaName'),
+    areaColorSwatches: document.getElementById('areaColorSwatches'),
+    areaColorInput: document.getElementById('areaColorInput'),
+    areaColorHex: document.getElementById('areaColorHex'),
+    areaCancelBtn: document.getElementById('areaCancelBtn'),
     activeAreaChip: document.getElementById('activeAreaChip'),
     activeTasksCount: document.getElementById('activeTasksCount'),
     priorityFilterGroup: document.getElementById('priorityFilterGroup'),
@@ -170,6 +184,9 @@ function renderAreasSidebar() {
     dom.areaFilters.innerHTML = '';
 
     state.areas.forEach((area) => {
+        const row = document.createElement('div');
+        row.className = 'area-row';
+
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'area-filter-btn';
@@ -198,10 +215,115 @@ function renderAreasSidebar() {
             closeMobileSidebar();
         });
 
-        dom.areaFilters.appendChild(btn);
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'area-edit-btn';
+        editBtn.title = `Editar área ${area.name}`;
+        editBtn.setAttribute('aria-label', `Editar área ${area.name}`);
+        editBtn.innerHTML = `
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+        `;
+        editBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            openEditAreaModal(area);
+        });
+
+        row.appendChild(btn);
+        row.appendChild(editBtn);
+        dom.areaFilters.appendChild(row);
     });
 
     updateAreaFilterUI();
+}
+
+function setAreaColorValue(color) {
+    const normalized = /^#[0-9a-fA-F]{6}$/.test(String(color || ''))
+        ? String(color).toLowerCase()
+        : '#6366f1';
+
+    dom.areaColorInput.value = normalized;
+    dom.areaColorHex.value = normalized;
+
+    dom.areaColorSwatches.querySelectorAll('.color-swatch').forEach((swatch) => {
+        swatch.classList.toggle('is-selected', swatch.dataset.color === normalized);
+    });
+}
+
+function openCreateAreaModal() {
+    state.editingAreaId = null;
+    dom.areaModalTitle.textContent = 'Nueva área';
+    dom.areaForm.reset();
+    dom.areaIdInput.value = '';
+    setAreaColorValue('#6366f1');
+    dom.areaModal.hidden = false;
+    dom.areaNameInput.focus();
+}
+
+function openEditAreaModal(area) {
+    state.editingAreaId = Number(area.id);
+    dom.areaModalTitle.textContent = 'Editar área';
+    dom.areaIdInput.value = String(area.id);
+    dom.areaNameInput.value = area.name || '';
+    setAreaColorValue(area.color || '#6366f1');
+    dom.areaModal.hidden = false;
+    dom.areaNameInput.focus();
+    dom.areaNameInput.select();
+}
+
+function closeAreaModal() {
+    dom.areaModal.hidden = true;
+    state.editingAreaId = null;
+}
+
+async function refreshAreasEverywhere() {
+    state.areas = await fetchAreas();
+    renderAreasSidebar();
+    populateAreaSelect();
+    if (notesController) {
+        notesController.onAreasLoaded(state.areas);
+        await notesController.onAreaFilterChange(state.filters.areaId);
+    }
+    if (linksController) {
+        linksController.onAreasLoaded(state.areas);
+        await linksController.onAreaFilterChange(state.filters.areaId);
+    }
+    await loadTasks();
+}
+
+async function handleAreaFormSubmit(event) {
+    event.preventDefault();
+
+    const name = dom.areaNameInput.value.trim();
+    const color = dom.areaColorHex.value.trim().toLowerCase();
+
+    if (!name) {
+        showToast('El nombre del área es obligatorio.', 'error');
+        dom.areaNameInput.focus();
+        return;
+    }
+
+    if (!/^#[0-9a-f]{6}$/.test(color)) {
+        showToast('El color debe tener formato hexadecimal #RRGGBB.', 'error');
+        dom.areaColorHex.focus();
+        return;
+    }
+
+    try {
+        if (state.editingAreaId) {
+            await updateArea(state.editingAreaId, { name, color });
+            showToast('Área actualizada');
+        } else {
+            await createArea({ name, color });
+            showToast('Área creada');
+        }
+        closeAreaModal();
+        await refreshAreasEverywhere();
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
 }
 
 function populateAreaSelect() {
@@ -589,9 +711,40 @@ async function init() {
         }
     });
 
+    dom.newAreaBtn.addEventListener('click', openCreateAreaModal);
+    dom.areaForm.addEventListener('submit', handleAreaFormSubmit);
+    dom.areaCancelBtn.addEventListener('click', closeAreaModal);
+    dom.areaModalCloseBtn.addEventListener('click', closeAreaModal);
+
+    dom.areaModal.addEventListener('click', (event) => {
+        if (event.target === dom.areaModal) {
+            closeAreaModal();
+        }
+    });
+
+    dom.areaColorSwatches.querySelectorAll('.color-swatch').forEach((swatch) => {
+        swatch.addEventListener('click', () => setAreaColorValue(swatch.dataset.color));
+    });
+
+    dom.areaColorInput.addEventListener('input', () => {
+        setAreaColorValue(dom.areaColorInput.value);
+    });
+
+    dom.areaColorHex.addEventListener('input', () => {
+        const val = dom.areaColorHex.value.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+            setAreaColorValue(val);
+        }
+    });
+
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !dom.taskModal.hidden) {
-            closeTaskModal();
+        if (event.key === 'Escape') {
+            if (!dom.taskModal.hidden) {
+                closeTaskModal();
+            }
+            if (!dom.areaModal.hidden) {
+                closeAreaModal();
+            }
         }
     });
 

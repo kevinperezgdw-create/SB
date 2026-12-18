@@ -1,0 +1,77 @@
+CREATE DATABASE IF NOT EXISTS second_brain_db
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE second_brain_db;
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS areas (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    slug VARCHAR(120) NOT NULL,
+    color VARCHAR(20) NOT NULL DEFAULT '#6366f1',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_areas_slug (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    area_id INT UNSIGNED NULL,
+    title VARCHAR(255) NOT NULL,
+    slug VARCHAR(191) NOT NULL,
+    content_md LONGTEXT NULL,
+    is_pinned TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_notes_slug (slug),
+    KEY idx_notes_area_id (area_id),
+    KEY idx_notes_is_pinned (is_pinned),
+    KEY idx_notes_updated_at (updated_at),
+    CONSTRAINT fk_notes_area
+        FOREIGN KEY (area_id) REFERENCES areas (id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tasks (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    area_id INT UNSIGNED NULL,
+    title VARCHAR(255) NOT NULL,
+    status ENUM('inbox', 'week', 'doing', 'waiting', 'done') NOT NULL DEFAULT 'inbox',
+    priority ENUM('high', 'medium', 'low') NOT NULL DEFAULT 'medium',
+    due_date DATE NULL,
+    details TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_tasks_area_id (area_id),
+    KEY idx_tasks_status (status),
+    KEY idx_tasks_priority (priority),
+    KEY idx_tasks_due_date (due_date),
+    CONSTRAINT fk_tasks_area
+        FOREIGN KEY (area_id) REFERENCES areas (id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS links (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    area_id INT UNSIGNED NULL,
+    title VARCHAR(255) NOT NULL,
+    tool VARCHAR(100) NULL,
+    url VARCHAR(2048) NOT NULL,
+    notes TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_links_area_id (area_id),
+    KEY idx_links_tool (tool),
+    CONSTRAINT fk_links_area
+        FOREIGN KEY (area_id) REFERENCES areas (id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO areas (name, slug, color) VALUES
+    ('Web WP/Elementor', 'web-wp-elementor', '#3b82f6'),
+    ('Servidores/NOC', 'servidores-noc', '#10b981'),
+    ('Clientes/Cobros', 'clientes-cobros', '#f59e0b'),
+    ('Redes Sociales', 'redes-sociales', '#ec4899'),
+    ('IA/Interno', 'ia-interno', '#8b5cf6');

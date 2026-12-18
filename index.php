@@ -549,6 +549,7 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
 
     <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
+    <script>window.__SB_ASSET_V = <?= json_encode($jsVersion, JSON_UNESCAPED_SLASHES) ?>;</script>
     <script type="module" src="assets/js/tasks.js?v=<?= $jsVersion ?>"></script>
 </body>
 </html>

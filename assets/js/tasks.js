@@ -1,15 +1,35 @@
-import {
-    fetchAreas,
-    createArea,
-    updateArea,
-    fetchTasks,
-    createTask,
-    updateTask,
-    deleteTask,
-} from './api.js';
-import { initNotesModule } from './notes.js';
-import { initQuickNotesModule } from './quick-notes.js';
-import { initLinksModule } from './links.js';
+const assetVersion =
+    (typeof window !== 'undefined' && window.__SB_ASSET_V) ||
+    new URL(import.meta.url).searchParams.get('v') ||
+    '';
+
+function versionedModule(relPath) {
+    const url = new URL(relPath, import.meta.url);
+    if (assetVersion) {
+        url.searchParams.set('v', String(assetVersion));
+    }
+    return url.href;
+}
+
+const [
+    {
+        fetchAreas,
+        createArea,
+        updateArea,
+        fetchTasks,
+        createTask,
+        updateTask,
+        deleteTask,
+    },
+    { initNotesModule },
+    { initQuickNotesModule },
+    { initLinksModule },
+] = await Promise.all([
+    import(versionedModule('./api.js')),
+    import(versionedModule('./notes.js')),
+    import(versionedModule('./quick-notes.js')),
+    import(versionedModule('./links.js')),
+]);
 
 const STATUSES = ['inbox', 'week', 'doing', 'waiting', 'done'];
 const PRIORITY_LABELS = {

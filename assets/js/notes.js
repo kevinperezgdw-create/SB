@@ -1,15 +1,33 @@
-import {
-    fetchNotes,
-    fetchNote,
-    createNote,
-    updateNote,
-    deleteNote,
-    fetchNotebooks,
-    createNotebook,
-    updateNotebook,
-    deleteNotebook,
-} from './api.js';
-import { renderMarkdown, escapeHtml } from './markdown.js';
+const assetVersion =
+    (typeof window !== 'undefined' && window.__SB_ASSET_V) ||
+    new URL(import.meta.url).searchParams.get('v') ||
+    '';
+
+function versionedModule(relPath) {
+    const url = new URL(relPath, import.meta.url);
+    if (assetVersion) {
+        url.searchParams.set('v', String(assetVersion));
+    }
+    return url.href;
+}
+
+const [
+    {
+        fetchNotes,
+        fetchNote,
+        createNote,
+        updateNote,
+        deleteNote,
+        fetchNotebooks,
+        createNotebook,
+        updateNotebook,
+        deleteNotebook,
+    },
+    { renderMarkdown, escapeHtml },
+] = await Promise.all([
+    import(versionedModule('./api.js')),
+    import(versionedModule('./markdown.js')),
+]);
 
 const MODE_STORAGE_KEY = 'sb_notes_mode';
 const AUTOSAVE_DELAY_MS = 800;

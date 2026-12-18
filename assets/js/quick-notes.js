@@ -1,11 +1,29 @@
-import {
-    fetchNotes,
-    fetchNotebooks,
-    createNote,
-    updateNote,
-    deleteNote,
-} from './api.js';
-import { escapeHtml } from './markdown.js';
+const assetVersion =
+    (typeof window !== 'undefined' && window.__SB_ASSET_V) ||
+    new URL(import.meta.url).searchParams.get('v') ||
+    '';
+
+function versionedModule(relPath) {
+    const url = new URL(relPath, import.meta.url);
+    if (assetVersion) {
+        url.searchParams.set('v', String(assetVersion));
+    }
+    return url.href;
+}
+
+const [
+    {
+        fetchNotes,
+        fetchNotebooks,
+        createNote,
+        updateNote,
+        deleteNote,
+    },
+    { escapeHtml },
+] = await Promise.all([
+    import(versionedModule('./api.js')),
+    import(versionedModule('./markdown.js')),
+]);
 
 export function initQuickNotesModule({ getAreas, showToast, onAssignedToNotes }) {
     const state = {

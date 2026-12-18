@@ -24,3 +24,10 @@ Options -Indexes
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "same-origin"
 </IfModule>
+
+# Forzar revalidación de módulos JS y CSS tras despliegues (Hostinger/LiteSpeed)
+<FilesMatch "\.(js|css)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache, must-revalidate"
+    </IfModule>
+</FilesMatch>

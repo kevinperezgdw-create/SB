@@ -6,6 +6,9 @@ requireAuthWeb();
 
 $phpVersion = htmlspecialchars(PHP_VERSION, ENT_QUOTES, 'UTF-8');
 $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_QUOTES, 'UTF-8');
+$cssVersion = (string) (@filemtime(__DIR__ . '/assets/css/app.css') ?: time());
+$jsFiles = glob(__DIR__ . '/assets/js/*.js') ?: [];
+$jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): int => (int) (@filemtime($f) ?: 0), $jsFiles)) : (@filemtime(__DIR__ . '/assets/js/tasks.js') ?: time()));
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -13,7 +16,7 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Second Brain — Tareas y Conocimiento</title>
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=<?= $cssVersion ?>">
 </head>
 <body>
     <div class="app-shell" id="appShell">
@@ -546,6 +549,6 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
 
     <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-    <script type="module" src="assets/js/tasks.js"></script>
+    <script type="module" src="assets/js/tasks.js?v=<?= $jsVersion ?>"></script>
 </body>
 </html>

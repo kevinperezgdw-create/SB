@@ -30,6 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 $csrfToken = htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8');
 $safeUsername = htmlspecialchars($usernameInput, ENT_QUOTES, 'UTF-8');
+$cssVersion = (string) (@filemtime(__DIR__ . '/assets/css/app.css') ?: time());
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -37,7 +38,7 @@ $safeUsername = htmlspecialchars($usernameInput, ENT_QUOTES, 'UTF-8');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Second Brain — Iniciar sesión</title>
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=<?= $cssVersion ?>">
 </head>
 <body class="login-page">
     <main class="login-card">

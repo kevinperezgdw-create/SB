@@ -166,55 +166,70 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
             </main>
 
             <section class="module-view" id="view-notes" hidden>
-                <div class="notes-workspace" id="notesWorkspace">
-                    <aside class="notes-list-pane" aria-label="Listado de notas">
-                        <div class="notes-list-toolbar">
-                            <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Buscar notas o contenido..." aria-label="Buscar notas">
-                            <button type="button" class="btn-primary btn-sm" id="newNoteBtn">+ Nueva nota</button>
+                <div class="notes-module-shell">
+                    <div class="notebooks-bar" id="notebooksBar" aria-label="Cuadernos">
+                        <div class="notebooks-strip">
+                            <button type="button" class="notebook-chip is-active" id="allNotesNotebookBtn">
+                                <span>Todas las notas</span>
+                            </button>
+                            <div class="notebooks-list" id="notebooksList"></div>
                         </div>
-                        <div class="notes-list" id="notesList"></div>
-                    </aside>
+                        <button type="button" class="btn-secondary btn-sm" id="newNotebookBtn">+ Cuaderno</button>
+                    </div>
 
-                    <div class="notes-editor-pane">
-                        <div class="notes-empty-state" id="noteEmptyState">
-                            <div class="placeholder-card">
-                                <span class="placeholder-tag">Obsidian Markdown</span>
-                                <h2>Selecciona o crea una nota</h2>
-                                <p>Redacta conocimiento en Markdown, enlaza notas con <code>[[Título]]</code> y navega por sus backlinks.</p>
-                                <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera nota</button>
+                    <div class="notes-workspace" id="notesWorkspace">
+                        <aside class="notes-list-pane" aria-label="Listado de notas">
+                            <div class="notes-list-toolbar">
+                                <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Buscar notas o contenido..." aria-label="Buscar notas">
+                                <button type="button" class="btn-primary btn-sm" id="newNoteBtn">+ Nueva nota</button>
                             </div>
-                        </div>
+                            <div class="notes-list" id="notesList"></div>
+                        </aside>
 
-                        <div class="note-editor-shell" id="noteEditorShell" hidden>
-                            <header class="note-editor-header">
-                                <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la nota..." aria-label="Título de la nota">
-                                <div class="note-editor-controls">
-                                    <select id="noteAreaSelect" class="note-area-select" aria-label="Área de la nota">
-                                        <option value="">Sin área</option>
-                                    </select>
-                                    <button type="button" class="btn-secondary btn-sm" id="notePinBtn" aria-pressed="false">☆ Fijar</button>
-                                    <div class="priority-filter-group" id="noteModeGroup" role="group" aria-label="Modo de visualización">
-                                        <button type="button" class="filter-pill" data-mode="edit">Editar</button>
-                                        <button type="button" class="filter-pill is-active" data-mode="split">Dividida</button>
-                                        <button type="button" class="filter-pill" data-mode="preview">Vista previa</button>
+                        <div class="notes-editor-pane">
+                            <div class="notes-empty-state" id="noteEmptyState">
+                                <div class="placeholder-card">
+                                    <span class="placeholder-tag">Obsidian Markdown</span>
+                                    <h2>Selecciona o crea una nota</h2>
+                                    <p>Redacta conocimiento en Markdown, enlaza notas con <code>[[Título]]</code> y navega por sus backlinks.</p>
+                                    <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera nota</button>
+                                </div>
+                            </div>
+
+                            <div class="note-editor-shell" id="noteEditorShell" hidden>
+                                <header class="note-editor-header">
+                                    <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la nota..." aria-label="Título de la nota">
+                                    <div class="note-editor-controls">
+                                        <select id="noteAreaSelect" class="note-area-select" aria-label="Área de la nota">
+                                            <option value="">Sin área</option>
+                                        </select>
+                                        <select id="noteNotebookSelect" class="note-area-select" aria-label="Cuaderno de la nota">
+                                            <option value="">Sin cuaderno</option>
+                                        </select>
+                                        <button type="button" class="btn-secondary btn-sm" id="notePinBtn" aria-pressed="false">☆ Fijar</button>
+                                        <div class="priority-filter-group" id="noteModeGroup" role="group" aria-label="Modo de visualización">
+                                            <button type="button" class="filter-pill" data-mode="edit">Editar</button>
+                                            <button type="button" class="filter-pill is-active" data-mode="split">Dividida</button>
+                                            <button type="button" class="filter-pill" data-mode="preview">Vista previa</button>
+                                        </div>
+                                        <span class="note-save-status note-save-status--saved" id="noteSaveStatus">Guardado</span>
+                                        <button type="button" class="btn-danger btn-sm" id="noteDeleteBtn">Eliminar</button>
                                     </div>
-                                    <span class="note-save-status note-save-status--saved" id="noteSaveStatus">Guardado</span>
-                                    <button type="button" class="btn-danger btn-sm" id="noteDeleteBtn">Eliminar</button>
-                                </div>
-                            </header>
+                                </header>
 
-                            <div class="note-editor-body" id="noteEditorBody" data-mode="split">
-                                <textarea id="noteContentInput" class="note-markdown-input" placeholder="Escribe en Markdown... Usa [[Nombre de nota]] para enlazar internamente." aria-label="Contenido en Markdown"></textarea>
-                                <article id="notePreview" class="note-preview markdown-body" aria-label="Vista previa Markdown"></article>
+                                <div class="note-editor-body" id="noteEditorBody" data-mode="split">
+                                    <textarea id="noteContentInput" class="note-markdown-input" placeholder="Escribe en Markdown... Usa [[Nombre de nota]] para enlazar internamente." aria-label="Contenido en Markdown"></textarea>
+                                    <article id="notePreview" class="note-preview markdown-body" aria-label="Vista previa Markdown"></article>
+                                </div>
+
+                                <footer class="note-backlinks-panel" aria-label="Backlinks">
+                                    <div class="note-backlinks-header">
+                                        <span>Backlinks</span>
+                                        <span class="column-count" id="backlinksCount">0</span>
+                                    </div>
+                                    <div class="note-backlinks-list" id="noteBacklinksList"></div>
+                                </footer>
                             </div>
-
-                            <footer class="note-backlinks-panel" aria-label="Backlinks">
-                                <div class="note-backlinks-header">
-                                    <span>Backlinks</span>
-                                    <span class="column-count" id="backlinksCount">0</span>
-                                </div>
-                                <div class="note-backlinks-list" id="noteBacklinksList"></div>
-                            </footer>
                         </div>
                     </div>
                 </div>
@@ -408,6 +423,44 @@ $authUser = htmlspecialchars((string) (getAuthenticatedUser() ?? 'admin'), ENT_Q
                 <footer class="modal-footer">
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="areaCancelBtn">Cancelar</button>
+                        <button type="submit" class="btn-primary">Guardar</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Cuaderno -->
+    <div class="modal-backdrop" id="notebookModal" role="dialog" aria-modal="true" aria-labelledby="notebookModalTitle" hidden>
+        <div class="modal-card modal-card--sm">
+            <header class="modal-header">
+                <h2 id="notebookModalTitle">Nuevo cuaderno</h2>
+                <button type="button" class="icon-btn" id="notebookModalCloseBtn" aria-label="Cerrar modal">&times;</button>
+            </header>
+            <form class="modal-form" id="notebookForm">
+                <input type="hidden" id="notebookId" value="">
+
+                <div class="form-field">
+                    <label for="notebookTitle">Título</label>
+                    <input type="text" id="notebookTitle" name="title" maxlength="150" placeholder="Ej. Runbooks Servidores" required>
+                </div>
+
+                <div class="form-field">
+                    <label for="notebookArea">Área</label>
+                    <select id="notebookArea" name="area_id">
+                        <option value="">Sin área</option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="notebookDescription">Descripción corta</label>
+                    <input type="text" id="notebookDescription" name="description" maxlength="255" placeholder="Ej. Procedimientos operativos y alertas">
+                </div>
+
+                <footer class="modal-footer">
+                    <button type="button" class="btn-danger" id="notebookDeleteBtn" hidden>Eliminar</button>
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="notebookCancelBtn">Cancelar</button>
                         <button type="submit" class="btn-primary">Guardar</button>
                     </div>
                 </footer>

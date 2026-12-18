@@ -72,6 +72,30 @@ function parseNullableAreaId(PDO $pdo, mixed $raw): ?int
     return $areaId;
 }
 
+function notebookExists(PDO $pdo, int $notebookId): bool
+{
+    $stmt = $pdo->prepare('SELECT 1 FROM notebooks WHERE id = :id LIMIT 1');
+    $stmt->execute([':id' => $notebookId]);
+    return $stmt->fetchColumn() !== false;
+}
+
+function parseNullableNotebookId(PDO $pdo, mixed $raw): ?int
+{
+    if ($raw === null || $raw === '') {
+        return null;
+    }
+
+    $notebookId = parsePositiveInt($raw);
+    if ($notebookId === null || !notebookExists($pdo, $notebookId)) {
+        sendJson(400, [
+            'status' => 'error',
+            'message' => 'El cuaderno seleccionado no es válido.',
+        ]);
+    }
+
+    return $notebookId;
+}
+
 function parseBooleanFlag(mixed $raw): int
 {
     if (is_bool($raw)) {
@@ -170,6 +194,7 @@ function fetchNoteById(PDO $pdo, int $id): ?array
         SELECT
             n.id,
             n.area_id,
+            n.notebook_id,
             n.title,
             n.slug,
             n.content_md,
@@ -178,9 +203,11 @@ function fetchNoteById(PDO $pdo, int $id): ?array
             n.updated_at,
             a.name AS area_name,
             a.color AS area_color,
-            a.slug AS area_slug
+            a.slug AS area_slug,
+            nb.title AS notebook_title
         FROM notes n
         LEFT JOIN areas a ON a.id = n.area_id
+        LEFT JOIN notebooks nb ON nb.id = n.notebook_id
         WHERE n.id = :id
         LIMIT 1
     SQL;
@@ -198,6 +225,7 @@ function fetchNoteBySlug(PDO $pdo, string $slug): ?array
         SELECT
             n.id,
             n.area_id,
+            n.notebook_id,
             n.title,
             n.slug,
             n.content_md,
@@ -206,9 +234,11 @@ function fetchNoteBySlug(PDO $pdo, string $slug): ?array
             n.updated_at,
             a.name AS area_name,
             a.color AS area_color,
-            a.slug AS area_slug
+            a.slug AS area_slug,
+            nb.title AS notebook_title
         FROM notes n
         LEFT JOIN areas a ON a.id = n.area_id
+        LEFT JOIN notebooks nb ON nb.id = n.notebook_id
         WHERE n.slug = :slug
         LIMIT 1
     SQL;
@@ -345,6 +375,18 @@ try {
             $params[':area_id'] = $areaId;
         }
 
+        if (isset($_GET['notebook_id']) && $_GET['notebook_id'] !== '') {
+            $notebookId = parsePositiveInt($_GET['notebook_id']);
+            if ($notebookId === null) {
+                sendJson(400, [
+                    'status' => 'error',
+                    'message' => 'El filtro notebook_id debe ser un entero positivo.',
+                ]);
+            }
+            $where[] = 'n.notebook_id = :notebook_id';
+            $params[':notebook_id'] = $notebookId;
+        }
+
         if (isset($_GET['q']) && trim((string) $_GET['q']) !== '') {
             $pattern = '%' . escapeLike(trim((string) $_GET['q'])) . '%';
             $where[] = "(n.title LIKE :q_title ESCAPE '!' OR n.content_md LIKE :q_content ESCAPE '!')";
@@ -356,6 +398,7 @@ try {
             SELECT
                 n.id,
                 n.area_id,
+                n.notebook_id,
                 n.title,
                 n.slug,
                 n.content_md,
@@ -364,9 +407,11 @@ try {
                 n.updated_at,
                 a.name AS area_name,
                 a.color AS area_color,
-                a.slug AS area_slug
+                a.slug AS area_slug,
+                nb.title AS notebook_title
             FROM notes n
             LEFT JOIN areas a ON a.id = n.area_id
+            LEFT JOIN notebooks nb ON nb.id = n.notebook_id
         SQL;
 
         if ($where !== []) {
@@ -396,6 +441,7 @@ try {
         }
 
         $areaId = parseNullableAreaId($pdo, $body['area_id'] ?? null);
+        $notebookId = parseNullableNotebookId($pdo, $body['notebook_id'] ?? null);
 
         $contentMd = '';
         if (array_key_exists('content_md', $body) && $body['content_md'] !== null) {
@@ -415,11 +461,12 @@ try {
         $slug = generateUniqueSlug($pdo, $title);
 
         $stmt = $pdo->prepare(
-            'INSERT INTO notes (area_id, title, slug, content_md, is_pinned)
-             VALUES (:area_id, :title, :slug, :content_md, :is_pinned)'
+            'INSERT INTO notes (area_id, notebook_id, title, slug, content_md, is_pinned)
+             VALUES (:area_id, :notebook_id, :title, :slug, :content_md, :is_pinned)'
         );
         $stmt->execute([
             ':area_id' => $areaId,
+            ':notebook_id' => $notebookId,
             ':title' => $title,
             ':slug' => $slug,
             ':content_md' => $contentMd,
@@ -479,6 +526,11 @@ try {
         if (array_key_exists('area_id', $body)) {
             $setClauses[] = 'area_id = :area_id';
             $params[':area_id'] = parseNullableAreaId($pdo, $body['area_id']);
+        }
+
+        if (array_key_exists('notebook_id', $body)) {
+            $setClauses[] = 'notebook_id = :notebook_id';
+            $params[':notebook_id'] = parseNullableNotebookId($pdo, $body['notebook_id']);
         }
 
         if (array_key_exists('content_md', $body)) {

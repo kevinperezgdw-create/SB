@@ -14,9 +14,24 @@ CREATE TABLE IF NOT EXISTS areas (
     UNIQUE KEY uq_areas_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS notebooks (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    area_id INT UNSIGNED NULL,
+    title VARCHAR(150) NOT NULL,
+    description VARCHAR(255) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_notebooks_area_id (area_id),
+    CONSTRAINT fk_notebooks_area
+        FOREIGN KEY (area_id) REFERENCES areas (id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS notes (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     area_id INT UNSIGNED NULL,
+    notebook_id INT UNSIGNED NULL,
     title VARCHAR(255) NOT NULL,
     slug VARCHAR(191) NOT NULL,
     content_md LONGTEXT NULL,
@@ -25,10 +40,15 @@ CREATE TABLE IF NOT EXISTS notes (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_notes_slug (slug),
     KEY idx_notes_area_id (area_id),
+    KEY idx_notes_notebook_id (notebook_id),
     KEY idx_notes_is_pinned (is_pinned),
     KEY idx_notes_updated_at (updated_at),
     CONSTRAINT fk_notes_area
         FOREIGN KEY (area_id) REFERENCES areas (id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_notes_notebook
+        FOREIGN KEY (notebook_id) REFERENCES notebooks (id)
         ON DELETE SET NULL
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

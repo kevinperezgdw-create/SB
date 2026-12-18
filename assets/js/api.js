@@ -1,5 +1,6 @@
 const AREAS_ENDPOINT = 'api/areas.php';
 const TASKS_ENDPOINT = 'api/tasks.php';
+const NOTEBOOKS_ENDPOINT = 'api/notebooks.php';
 const NOTES_ENDPOINT = 'api/notes.php';
 const LINKS_ENDPOINT = 'api/links.php';
 
@@ -91,10 +92,13 @@ export function deleteTask(id) {
     });
 }
 
-export function fetchNotes({ areaId = null, q = '' } = {}) {
+export function fetchNotes({ areaId = null, notebookId = null, q = '' } = {}) {
     const params = new URLSearchParams();
     if (areaId !== null && areaId !== '') {
         params.set('area_id', String(areaId));
+    }
+    if (notebookId !== null && notebookId !== '') {
+        params.set('notebook_id', String(notebookId));
     }
     if (q && q.trim() !== '') {
         params.set('q', q.trim());
@@ -103,6 +107,39 @@ export function fetchNotes({ areaId = null, q = '' } = {}) {
     const query = params.toString();
     const url = query ? `${NOTES_ENDPOINT}?${query}` : NOTES_ENDPOINT;
     return request(url, { method: 'GET' });
+}
+
+export function fetchNotebooks({ areaId = null } = {}) {
+    const params = new URLSearchParams();
+    if (areaId !== null && areaId !== '') {
+        params.set('area_id', String(areaId));
+    }
+
+    const query = params.toString();
+    const url = query ? `${NOTEBOOKS_ENDPOINT}?${query}` : NOTEBOOKS_ENDPOINT;
+    return request(url, { method: 'GET' });
+}
+
+export function createNotebook(notebookData) {
+    return request(NOTEBOOKS_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify(notebookData),
+    });
+}
+
+export function updateNotebook(id, notebookData) {
+    const url = `${NOTEBOOKS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'PATCH',
+        body: JSON.stringify(notebookData),
+    });
+}
+
+export function deleteNotebook(id) {
+    const url = `${NOTEBOOKS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'DELETE',
+    });
 }
 
 export function fetchNote({ id = null, slug = null } = {}) {

@@ -4,6 +4,10 @@ import {
     createNote,
     updateNote,
     deleteNote,
+    fetchNotebooks,
+    createNotebook,
+    updateNotebook,
+    deleteNotebook,
 } from './api.js';
 import { renderMarkdown, escapeHtml } from './markdown.js';
 
@@ -13,6 +17,10 @@ const AUTOSAVE_DELAY_MS = 800;
 export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     const state = {
         notes: [],
+        notebooks: [],
+        allNotebooks: [],
+        selectedNotebookId: null,
+        editingNotebookId: null,
         activeNote: null,
         searchQuery: '',
         mode: window.localStorage.getItem(MODE_STORAGE_KEY) || 'split',
@@ -25,6 +33,19 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
     const dom = {
         workspace: document.getElementById('notesWorkspace'),
+        allNotesNotebookBtn: document.getElementById('allNotesNotebookBtn'),
+        notebooksList: document.getElementById('notebooksList'),
+        newNotebookBtn: document.getElementById('newNotebookBtn'),
+        notebookModal: document.getElementById('notebookModal'),
+        notebookModalTitle: document.getElementById('notebookModalTitle'),
+        notebookModalCloseBtn: document.getElementById('notebookModalCloseBtn'),
+        notebookForm: document.getElementById('notebookForm'),
+        notebookIdInput: document.getElementById('notebookId'),
+        notebookTitleInput: document.getElementById('notebookTitle'),
+        notebookAreaSelect: document.getElementById('notebookArea'),
+        notebookDescriptionInput: document.getElementById('notebookDescription'),
+        notebookDeleteBtn: document.getElementById('notebookDeleteBtn'),
+        notebookCancelBtn: document.getElementById('notebookCancelBtn'),
         searchInput: document.getElementById('noteSearchInput'),
         newNoteBtn: document.getElementById('newNoteBtn'),
         emptyNewNoteBtn: document.getElementById('emptyNewNoteBtn'),
@@ -33,6 +54,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         editorShell: document.getElementById('noteEditorShell'),
         titleInput: document.getElementById('noteTitleInput'),
         areaSelect: document.getElementById('noteAreaSelect'),
+        notebookSelect: document.getElementById('noteNotebookSelect'),
         pinBtn: document.getElementById('notePinBtn'),
         deleteBtn: document.getElementById('noteDeleteBtn'),
         modeGroup: document.getElementById('noteModeGroup'),
@@ -79,21 +101,150 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     }
 
     function populateAreasSelect() {
-        const currentValue = dom.areaSelect.value;
+        const currentNoteArea = dom.areaSelect.value;
+        const currentNotebookArea = dom.notebookAreaSelect.value;
+
         dom.areaSelect.innerHTML = '<option value="">Sin área</option>';
+        dom.notebookAreaSelect.innerHTML = '<option value="">Sin área</option>';
 
         getAreas().forEach((area) => {
-            const option = document.createElement('option');
-            option.value = String(area.id);
-            option.textContent = area.name;
-            dom.areaSelect.appendChild(option);
+            const opt1 = document.createElement('option');
+            opt1.value = String(area.id);
+            opt1.textContent = area.name;
+            dom.areaSelect.appendChild(opt1);
+
+            const opt2 = document.createElement('option');
+            opt2.value = String(area.id);
+            opt2.textContent = area.name;
+            dom.notebookAreaSelect.appendChild(opt2);
         });
 
         if (state.activeNote) {
             dom.areaSelect.value = state.activeNote.area_id ? String(state.activeNote.area_id) : '';
-        } else if (currentValue) {
-            dom.areaSelect.value = currentValue;
+        } else if (currentNoteArea) {
+            dom.areaSelect.value = currentNoteArea;
         }
+
+        if (currentNotebookArea) {
+            dom.notebookAreaSelect.value = currentNotebookArea;
+        }
+    }
+
+    function populateNotebooksSelect() {
+        const previousValue = dom.notebookSelect.value;
+        dom.notebookSelect.innerHTML = '<option value="">Sin cuaderno</option>';
+
+        state.allNotebooks.forEach((notebook) => {
+            const option = document.createElement('option');
+            option.value = String(notebook.id);
+            option.textContent = notebook.area_name
+                ? `${notebook.title} (${notebook.area_name})`
+                : notebook.title;
+            dom.notebookSelect.appendChild(option);
+        });
+
+        if (state.activeNote) {
+            dom.notebookSelect.value = state.activeNote.notebook_id
+                ? String(state.activeNote.notebook_id)
+                : '';
+        } else if (previousValue) {
+            dom.notebookSelect.value = previousValue;
+        }
+    }
+
+    function updateNewNoteButtonLabel() {
+        const label = state.selectedNotebookId !== null ? '+ Nueva página' : '+ Nueva nota';
+        dom.newNoteBtn.textContent = label;
+    }
+
+    function renderNotebooksBar() {
+        dom.allNotesNotebookBtn.classList.toggle('is-active', state.selectedNotebookId === null);
+        dom.notebooksList.innerHTML = '';
+
+        state.notebooks.forEach((notebook) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'notebook-chip-wrap';
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'notebook-chip';
+            if (Number(state.selectedNotebookId) === Number(notebook.id)) {
+                btn.classList.add('is-active');
+            }
+            if (notebook.description) {
+                btn.title = notebook.description;
+            }
+
+            const dotHtml = notebook.area_color
+                ? `<span class="area-dot" style="background-color: ${sanitizeColor(notebook.area_color)};"></span>`
+                : '';
+
+            btn.innerHTML = `
+                ${dotHtml}
+                <span class="notebook-chip-title">${escapeHtml(notebook.title)}</span>
+                <span class="notebook-chip-count">${Number(notebook.pages_count || 0)}</span>
+            `;
+
+            btn.addEventListener('click', () => selectNotebook(Number(notebook.id)));
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'notebook-chip-edit';
+            editBtn.title = `Editar cuaderno ${notebook.title}`;
+            editBtn.setAttribute('aria-label', `Editar cuaderno ${notebook.title}`);
+            editBtn.innerHTML = `
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                </svg>
+            `;
+            editBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                openEditNotebookModal(notebook);
+            });
+
+            wrap.appendChild(btn);
+            wrap.appendChild(editBtn);
+            dom.notebooksList.appendChild(wrap);
+        });
+
+        updateNewNoteButtonLabel();
+    }
+
+    async function loadNotebooks() {
+        try {
+            const areaFilter = getAreaFilter();
+            const [filteredNotebooks, allNotebooks] = await Promise.all([
+                fetchNotebooks({ areaId: areaFilter }),
+                areaFilter !== null ? fetchNotebooks() : Promise.resolve(null),
+            ]);
+
+            state.notebooks = filteredNotebooks;
+            state.allNotebooks = allNotebooks ?? filteredNotebooks;
+
+            if (
+                state.selectedNotebookId !== null &&
+                !state.notebooks.some((nb) => Number(nb.id) === Number(state.selectedNotebookId))
+            ) {
+                state.selectedNotebookId = null;
+            }
+
+            renderNotebooksBar();
+            populateNotebooksSelect();
+        } catch (error) {
+            showToast(`Error cargando cuadernos: ${error.message}`, 'error');
+        }
+    }
+
+    async function selectNotebook(notebookId) {
+        if (state.selectedNotebookId === notebookId) {
+            return;
+        }
+
+        await flushPendingSave();
+        state.selectedNotebookId = notebookId;
+        renderNotebooksBar();
+        await loadNotesList({ selectFirstIfEmpty: false });
     }
 
     function renderNotesList() {
@@ -104,7 +255,9 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             empty.className = 'notes-list-empty';
             empty.textContent = state.searchQuery
                 ? 'Sin coincidencias para tu búsqueda.'
-                : 'No hay notas en esta vista.';
+                : state.selectedNotebookId !== null
+                    ? 'Este cuaderno aún no tiene páginas.'
+                    : 'No hay notas en esta vista.';
             dom.notesList.appendChild(empty);
             return;
         }
@@ -131,6 +284,10 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                    </span>`
                 : '';
 
+            const notebookBadge = state.selectedNotebookId === null && note.notebook_title
+                ? `<span class="badge badge-notebook">${escapeHtml(note.notebook_title)}</span>`
+                : '';
+
             item.innerHTML = `
                 <div class="note-list-item-head">
                     <span class="note-list-item-title">${escapeHtml(note.title)}</span>
@@ -138,6 +295,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 </div>
                 <div class="note-list-item-meta">
                     ${areaBadge}
+                    ${notebookBadge}
                     <span class="note-list-date">${escapeHtml(formatShortDate(note.updated_at))}</span>
                 </div>
             `;
@@ -190,6 +348,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
         dom.titleInput.value = state.activeNote.title || '';
         dom.areaSelect.value = state.activeNote.area_id ? String(state.activeNote.area_id) : '';
+        dom.notebookSelect.value = state.activeNote.notebook_id ? String(state.activeNote.notebook_id) : '';
         dom.contentInput.value = state.activeNote.content_md || '';
         updatePinButton(state.activeNote.is_pinned);
         dom.preview.innerHTML = renderMarkdown(state.activeNote.content_md || '');
@@ -198,7 +357,19 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     }
 
     function syncNoteInList(updatedNote) {
+        const matchesNotebook =
+            state.selectedNotebookId === null ||
+            Number(updatedNote.notebook_id) === Number(state.selectedNotebookId);
+
         const index = state.notes.findIndex((item) => Number(item.id) === Number(updatedNote.id));
+        if (!matchesNotebook) {
+            if (index !== -1) {
+                state.notes.splice(index, 1);
+            }
+            renderNotesList();
+            return;
+        }
+
         if (index !== -1) {
             state.notes[index] = {
                 ...state.notes[index],
@@ -232,9 +403,15 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             return;
         }
 
+        const previousNotebookId = state.activeNote.notebook_id
+            ? Number(state.activeNote.notebook_id)
+            : null;
+        const nextNotebookId = dom.notebookSelect.value ? Number(dom.notebookSelect.value) : null;
+
         const payload = {
             title,
             area_id: dom.areaSelect.value ? Number(dom.areaSelect.value) : null,
+            notebook_id: nextNotebookId,
             content_md: dom.contentInput.value,
             is_pinned: Number(state.activeNote.is_pinned) === 1 ? 1 : 0,
         };
@@ -252,6 +429,9 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 setSaveStatus(state.dirty ? 'Sin guardar' : 'Guardado', state.dirty ? 'dirty' : 'saved');
             }
             syncNoteInList(updated);
+            if (previousNotebookId !== nextNotebookId) {
+                await loadNotebooks();
+            }
         } catch (error) {
             state.dirty = true;
             setSaveStatus('Error al guardar', 'error');
@@ -294,6 +474,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         try {
             state.notes = await fetchNotes({
                 areaId: getAreaFilter(),
+                notebookId: state.selectedNotebookId,
                 q: state.searchQuery,
             });
             renderNotesList();
@@ -324,24 +505,38 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         }
     }
 
-    async function createAndOpenNote(customTitle = 'Nota sin título', initialContent = '') {
+    async function createAndOpenNote(
+        customTitle = null,
+        initialContent = '',
+        { ignoreSelectedNotebook = false } = {}
+    ) {
         await flushPendingSave();
+
+        const targetNotebookId = ignoreSelectedNotebook ? null : state.selectedNotebookId;
+        const selectedNotebook = targetNotebookId !== null
+            ? state.notebooks.find((nb) => Number(nb.id) === Number(targetNotebookId))
+            : null;
+        const resolvedTitle = customTitle || (targetNotebookId !== null ? 'Página sin título' : 'Nota sin título');
+        const resolvedAreaId = selectedNotebook?.area_id
+            ? Number(selectedNotebook.area_id)
+            : getAreaFilter();
 
         try {
             const created = await createNote({
-                title: customTitle,
-                area_id: getAreaFilter(),
+                title: resolvedTitle,
+                area_id: resolvedAreaId,
+                notebook_id: targetNotebookId,
                 content_md: initialContent,
                 is_pinned: 0,
             });
 
             state.activeNote = created;
             state.dirty = false;
-            await loadNotesList();
+            await Promise.all([loadNotesList(), loadNotebooks()]);
             renderActiveNote();
             renderNotesList();
 
-            if (customTitle === 'Nota sin título') {
+            if (!customTitle) {
                 dom.titleInput.focus();
                 dom.titleInput.select();
             } else {
@@ -372,7 +567,10 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             await deleteNote(state.activeNote.id);
             state.activeNote = null;
             showToast('Nota eliminada');
-            await loadNotesList({ selectFirstIfEmpty: true });
+            await Promise.all([
+                loadNotesList({ selectFirstIfEmpty: true }),
+                loadNotebooks(),
+            ]);
             renderActiveNote();
         } catch (error) {
             showToast(`No se pudo eliminar la nota: ${error.message}`, 'error');
@@ -417,12 +615,135 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             `La nota "[[${cleanTarget}]]" no existe todavía. ¿Quieres crearla y abrirla ahora?`
         );
         if (createConfirm) {
-            await createAndOpenNote(cleanTarget, `# ${cleanTarget}\n\n`);
+            await createAndOpenNote(cleanTarget, `# ${cleanTarget}\n\n`, {
+                ignoreSelectedNotebook: true,
+            });
+        }
+    }
+
+    /* Modal de Cuaderno */
+    function openCreateNotebookModal() {
+        state.editingNotebookId = null;
+        dom.notebookModalTitle.textContent = 'Nuevo cuaderno';
+        dom.notebookForm.reset();
+        dom.notebookIdInput.value = '';
+        dom.notebookAreaSelect.value = getAreaFilter() !== null ? String(getAreaFilter()) : '';
+        dom.notebookDeleteBtn.hidden = true;
+        dom.notebookModal.hidden = false;
+        dom.notebookTitleInput.focus();
+    }
+
+    function openEditNotebookModal(notebook) {
+        state.editingNotebookId = Number(notebook.id);
+        dom.notebookModalTitle.textContent = 'Editar cuaderno';
+        dom.notebookIdInput.value = String(notebook.id);
+        dom.notebookTitleInput.value = notebook.title || '';
+        dom.notebookAreaSelect.value = notebook.area_id ? String(notebook.area_id) : '';
+        dom.notebookDescriptionInput.value = notebook.description || '';
+        dom.notebookDeleteBtn.hidden = false;
+        dom.notebookModal.hidden = false;
+        dom.notebookTitleInput.focus();
+        dom.notebookTitleInput.select();
+    }
+
+    function closeNotebookModal() {
+        dom.notebookModal.hidden = true;
+        state.editingNotebookId = null;
+    }
+
+    async function handleNotebookFormSubmit(event) {
+        event.preventDefault();
+
+        const title = dom.notebookTitleInput.value.trim();
+        if (!title) {
+            showToast('El título del cuaderno es obligatorio.', 'error');
+            dom.notebookTitleInput.focus();
+            return;
+        }
+
+        const payload = {
+            title,
+            area_id: dom.notebookAreaSelect.value ? Number(dom.notebookAreaSelect.value) : null,
+            description: dom.notebookDescriptionInput.value.trim() || null,
+        };
+
+        try {
+            if (state.editingNotebookId) {
+                await updateNotebook(state.editingNotebookId, payload);
+                showToast('Cuaderno actualizado');
+            } else {
+                const created = await createNotebook(payload);
+                state.selectedNotebookId = Number(created.id);
+                showToast('Cuaderno creado');
+            }
+
+            closeNotebookModal();
+            await loadNotebooks();
+            await loadNotesList();
+            if (state.activeNote) {
+                const refreshedActive = await fetchNote({ id: state.activeNote.id }).catch(() => null);
+                if (refreshedActive) {
+                    state.activeNote = refreshedActive;
+                    renderActiveNote();
+                }
+            }
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
+    }
+
+    async function handleDeleteNotebook() {
+        if (!state.editingNotebookId) {
+            return;
+        }
+
+        const deletedId = state.editingNotebookId;
+        const confirmed = window.confirm(
+            '¿Eliminar este cuaderno? Sus páginas no se borrarán y pasarán a "Sin cuaderno".'
+        );
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await deleteNotebook(deletedId);
+            if (Number(state.selectedNotebookId) === deletedId) {
+                state.selectedNotebookId = null;
+            }
+            if (state.activeNote && Number(state.activeNote.notebook_id) === deletedId) {
+                state.activeNote.notebook_id = null;
+                state.activeNote.notebook_title = null;
+                renderActiveNote();
+            }
+            closeNotebookModal();
+            showToast('Cuaderno eliminado');
+            await Promise.all([loadNotebooks(), loadNotesList()]);
+        } catch (error) {
+            showToast(`No se pudo eliminar el cuaderno: ${error.message}`, 'error');
         }
     }
 
     function bindEvents() {
         applyMode(state.mode);
+
+        dom.allNotesNotebookBtn.addEventListener('click', () => selectNotebook(null));
+        dom.newNotebookBtn.addEventListener('click', openCreateNotebookModal);
+        dom.notebookForm.addEventListener('submit', handleNotebookFormSubmit);
+        dom.notebookDeleteBtn.addEventListener('click', handleDeleteNotebook);
+        dom.notebookCancelBtn.addEventListener('click', closeNotebookModal);
+        dom.notebookModalCloseBtn.addEventListener('click', closeNotebookModal);
+
+        dom.notebookModal.addEventListener('click', (event) => {
+            if (event.target === dom.notebookModal) {
+                closeNotebookModal();
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !dom.notebookModal.hidden) {
+                closeNotebookModal();
+            }
+        });
 
         dom.searchInput.addEventListener('input', () => {
             state.searchQuery = dom.searchInput.value;
@@ -445,6 +766,14 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         });
 
         dom.areaSelect.addEventListener('change', () => {
+            if (!state.activeNote) {
+                return;
+            }
+            state.dirty = true;
+            flushPendingSave();
+        });
+
+        dom.notebookSelect.addEventListener('change', () => {
             if (!state.activeNote) {
                 return;
             }
@@ -483,6 +812,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     return {
         async onActivate() {
             populateAreasSelect();
+            await loadNotebooks();
             if (!state.initialized) {
                 state.initialized = true;
                 await loadNotesList({ selectFirstIfEmpty: true });
@@ -496,6 +826,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         },
         async onAreaFilterChange() {
             if (state.initialized) {
+                await loadNotebooks();
                 await loadNotesList();
             }
         },

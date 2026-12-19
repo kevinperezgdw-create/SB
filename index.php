@@ -176,64 +176,52 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
             </main>
 
             <section class="module-view" id="view-notes" hidden>
-                <div class="notes-module-shell">
-                    <div class="notebooks-bar" id="notebooksBar" aria-label="Cuadernos">
-                        <div class="notebooks-strip">
-                            <button type="button" class="notebook-chip is-active" id="allNotesNotebookBtn">
-                                <span>Todas las páginas</span>
-                            </button>
-                            <div class="notebooks-list" id="notebooksList"></div>
+                <div class="notes-workspace" id="notesWorkspace">
+                    <aside class="notes-list-pane" aria-label="Explorador de cuadernos">
+                        <div class="notes-tree-toolbar">
+                            <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Buscar cuaderno o página..." aria-label="Buscar cuaderno o página">
+                            <button type="button" class="btn-primary btn-sm" id="newNotebookBtn">+ Cuaderno</button>
                         </div>
-                        <button type="button" class="btn-secondary btn-sm" id="newNotebookBtn">+ Cuaderno</button>
-                    </div>
+                        <div class="notebooks-tree" id="notebooksTree" role="tree" aria-label="Árbol de cuadernos y páginas"></div>
+                    </aside>
 
-                    <div class="notes-workspace" id="notesWorkspace">
-                        <aside class="notes-list-pane" aria-label="Páginas del cuaderno">
-                            <div class="notes-list-toolbar">
-                                <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Buscar páginas..." aria-label="Buscar páginas">
-                                <button type="button" class="btn-primary btn-sm" id="newNoteBtn">+ Nueva página</button>
+                    <div class="notes-editor-pane">
+                        <div class="notes-empty-state" id="noteEmptyState">
+                            <div class="placeholder-card">
+                                <span class="placeholder-tag">Cuadernos · Editor por bloques</span>
+                                <h2>Selecciona o crea una página</h2>
+                                <p>Organiza documentación en cuadernos por área con bloques de texto, listas, checklists, código, citas y tablas estilo Notion.</p>
+                                <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera página</button>
                             </div>
-                            <div class="notes-list" id="notesList"></div>
-                        </aside>
+                        </div>
 
-                        <div class="notes-editor-pane">
-                            <div class="notes-empty-state" id="noteEmptyState">
-                                <div class="placeholder-card">
-                                    <span class="placeholder-tag">Cuadernos · Editor por bloques</span>
-                                    <h2>Selecciona o crea una página</h2>
-                                    <p>Organiza documentación en cuadernos por área con bloques de texto, listas, checklists, código, citas y tablas estilo Notion.</p>
-                                    <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera página</button>
+                        <div class="note-editor-shell" id="noteEditorShell" hidden>
+                            <header class="note-editor-header">
+                                <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la página..." aria-label="Título de la página">
+                                <div class="note-editor-controls">
+                                    <select id="noteAreaSelect" class="note-area-select" aria-label="Área de la página">
+                                        <option value="">Sin área</option>
+                                    </select>
+                                    <select id="noteNotebookSelect" class="note-area-select" aria-label="Cuaderno de la página">
+                                        <option value="">Sin cuaderno</option>
+                                    </select>
+                                    <button type="button" class="btn-secondary btn-sm" id="notePinBtn" aria-pressed="false">☆ Fijar</button>
+                                    <span class="note-save-status note-save-status--saved" id="noteSaveStatus">Guardado</span>
+                                    <button type="button" class="btn-danger btn-sm" id="noteDeleteBtn">Eliminar</button>
                                 </div>
+                            </header>
+
+                            <div class="note-editor-canvas">
+                                <div id="editorjs" class="editorjs-surface" aria-label="Editor por bloques"></div>
                             </div>
 
-                            <div class="note-editor-shell" id="noteEditorShell" hidden>
-                                <header class="note-editor-header">
-                                    <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la página..." aria-label="Título de la página">
-                                    <div class="note-editor-controls">
-                                        <select id="noteAreaSelect" class="note-area-select" aria-label="Área de la página">
-                                            <option value="">Sin área</option>
-                                        </select>
-                                        <select id="noteNotebookSelect" class="note-area-select" aria-label="Cuaderno de la página">
-                                            <option value="">Sin cuaderno</option>
-                                        </select>
-                                        <button type="button" class="btn-secondary btn-sm" id="notePinBtn" aria-pressed="false">☆ Fijar</button>
-                                        <span class="note-save-status note-save-status--saved" id="noteSaveStatus">Guardado</span>
-                                        <button type="button" class="btn-danger btn-sm" id="noteDeleteBtn">Eliminar</button>
-                                    </div>
-                                </header>
-
-                                <div class="note-editor-canvas">
-                                    <div id="editorjs" class="editorjs-surface" aria-label="Editor por bloques"></div>
+                            <footer class="note-backlinks-panel" aria-label="Backlinks">
+                                <div class="note-backlinks-header">
+                                    <span>Backlinks</span>
+                                    <span class="column-count" id="backlinksCount">0</span>
                                 </div>
-
-                                <footer class="note-backlinks-panel" aria-label="Backlinks">
-                                    <div class="note-backlinks-header">
-                                        <span>Backlinks</span>
-                                        <span class="column-count" id="backlinksCount">0</span>
-                                    </div>
-                                    <div class="note-backlinks-list" id="noteBacklinksList"></div>
-                                </footer>
-                            </div>
+                                <div class="note-backlinks-list" id="noteBacklinksList"></div>
+                            </footer>
                         </div>
                     </div>
                 </div>

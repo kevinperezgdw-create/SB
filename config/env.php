@@ -47,10 +47,11 @@ function loadEnv(?string $path = null): void
         $rawValue = trim(substr($trimmed, $separatorPos + 1));
         $value = parseEnvValue($rawValue);
 
-        if (!array_key_exists($key, $_ENV) && getenv($key) === false) {
+        // Evitar putenv()/getenv(): en Apache Windows (ZTS) comparten el entorno C global entre hilos
+        // y provocan condiciones de carrera al finalizar peticiones concurrentes.
+        if (!array_key_exists($key, $_ENV) && !array_key_exists($key, $_SERVER)) {
             $_ENV[$key] = $value;
             $_SERVER[$key] = $value;
-            putenv("{$key}={$value}");
         }
     }
 

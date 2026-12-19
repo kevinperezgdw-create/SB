@@ -86,6 +86,72 @@ function stripHtmlTags(html) {
         .trim();
 }
 
+function sanitizeEditorBlocks(blocks) {
+    if (!Array.isArray(blocks)) {
+        return [];
+    }
+
+    const clean = [];
+    for (const block of blocks) {
+        if (!block || typeof block !== 'object' || typeof block.type !== 'string' || !block.data || typeof block.data !== 'object') {
+            continue;
+        }
+
+        const { type, data } = block;
+        switch (type) {
+            case 'paragraph': {
+                if (typeof data.text !== 'string') {
+                    continue;
+                }
+                const plain = stripHtmlTags(data.text);
+                if (!plain) {
+                    continue;
+                }
+                clean.push({
+                    ...block,
+                    data: { ...data, text: data.text },
+                });
+                break;
+            }
+            case 'header':
+            case 'quote': {
+                if (typeof data.text !== 'string' || !stripHtmlTags(data.text)) {
+                    continue;
+                }
+                clean.push(block);
+                break;
+            }
+            case 'code': {
+                if (typeof data.code !== 'string') {
+                    continue;
+                }
+                clean.push(block);
+                break;
+            }
+            case 'list':
+            case 'checklist': {
+                if (!Array.isArray(data.items) || data.items.length === 0) {
+                    continue;
+                }
+                clean.push(block);
+                break;
+            }
+            case 'table': {
+                if (!Array.isArray(data.content) || data.content.length === 0) {
+                    continue;
+                }
+                clean.push(block);
+                break;
+            }
+            default:
+                clean.push(block);
+                break;
+        }
+    }
+
+    return clean;
+}
+
 function parseContentToEditorData(rawContent) {
     const text = String(rawContent || '');
     const trimmed = text.trim();
@@ -98,7 +164,10 @@ function parseContentToEditorData(rawContent) {
         try {
             const parsed = JSON.parse(trimmed);
             if (parsed && Array.isArray(parsed.blocks)) {
-                return parsed;
+                return {
+                    ...parsed,
+                    blocks: sanitizeEditorBlocks(parsed.blocks),
+                };
             }
         } catch {
             // Si no es JSON válido, se trata como texto plano/Markdown antiguo
@@ -114,10 +183,12 @@ function parseContentToEditorData(rawContent) {
             return;
         }
         const paragraphText = escapeHtml(buffer.join('\n')).replace(/\n/g, '<br>');
-        blocks.push({
-            type: 'paragraph',
-            data: { text: paragraphText },
-        });
+        if (stripHtmlTags(paragraphText)) {
+            blocks.push({
+                type: 'paragraph',
+                data: { text: paragraphText },
+            });
+        }
         buffer = [];
     };
 
@@ -132,7 +203,7 @@ function parseContentToEditorData(rawContent) {
 
     return {
         time: Date.now(),
-        blocks,
+        blocks: sanitizeEditorBlocks(blocks),
     };
 }
 
@@ -1573,7 +1644,10 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             try {
                 await state.editorInstance.isReady;
                 const savedOutput = await state.editorInstance.save();
-                serializedContent = JSON.stringify(savedOutput);
+                serializedContent = JSON.stringify({
+                    ...savedOutput,
+                    blocks: sanitizeEditorBlocks(savedOutput?.blocks),
+                });
             } catch (error) {
                 setSaveStatus('Error al leer bloques', 'error');
                 showToast(`No se pudo leer el contenido: ${error.message}`, 'error');

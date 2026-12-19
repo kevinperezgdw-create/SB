@@ -44,6 +44,13 @@ try {
         'timestamp' => gmdate('c'),
     ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL;
 } catch (Throwable $e) {
+    error_log(sprintf(
+        '[SecondBrain API %s] %s in %s:%d',
+        basename(__FILE__),
+        $e->getMessage(),
+        $e->getFile(),
+        $e->getLine()
+    ));
     http_response_code(500);
     $payload = [
         'status' => 'error',
@@ -51,9 +58,7 @@ try {
         'database' => [
             'connected' => false,
         ],
-        'message' => env('APP_ENV', 'production') === 'local'
-            ? $e->getMessage()
-            : 'Database connection error',
+        'message' => 'Database connection error',
     ];
 
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL;

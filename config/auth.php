@@ -71,7 +71,15 @@ function requireAuthWeb(): void
 
 function requireAuthApi(): void
 {
-    if (!isAuthenticated()) {
+    $authenticated = isAuthenticated();
+
+    // Liberar el bloqueo del archivo de sesión de inmediato en endpoints API
+    // para que las ráfagas concurrentes de fetch no se serialicen ni se bloqueen.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    if (!$authenticated) {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         http_response_code(401);

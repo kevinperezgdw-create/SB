@@ -382,10 +382,15 @@ try {
         'message' => 'Method not allowed',
     ]);
 } catch (Throwable $e) {
+    error_log(sprintf(
+        '[SecondBrain API %s] %s in %s:%d',
+        basename(__FILE__),
+        $e->getMessage(),
+        $e->getFile(),
+        $e->getLine()
+    ));
     sendJson(500, [
         'status' => 'error',
-        'message' => env('APP_ENV', 'production') === 'local'
-            ? $e->getMessage()
-            : 'Internal server error',
+        'message' => 'Internal server error',
     ]);
 }

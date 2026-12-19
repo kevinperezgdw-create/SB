@@ -316,6 +316,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         editingNotebookId: null,
         activeNote: null,
         searchQuery: '',
+        moveSearchQuery: '',
         dirty: false,
         autosaveTimer: null,
         isSaving: false,
@@ -323,6 +324,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         editorInstance: null,
         isHydratingEditor: false,
         editorLoadToken: 0,
+        dragPayload: null,
     };
 
     const dom = {
@@ -344,8 +346,13 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         emptyState: document.getElementById('noteEmptyState'),
         editorShell: document.getElementById('noteEditorShell'),
         titleInput: document.getElementById('noteTitleInput'),
-        areaSelect: document.getElementById('noteAreaSelect'),
-        notebookSelect: document.getElementById('noteNotebookSelect'),
+        locationWrap: document.getElementById('noteLocationWrap'),
+        breadcrumbBtn: document.getElementById('noteBreadcrumbBtn'),
+        breadcrumbContent: document.getElementById('noteBreadcrumbContent'),
+        moveBtn: document.getElementById('noteMoveBtn'),
+        movePopover: document.getElementById('noteMovePopover'),
+        moveSearchInput: document.getElementById('noteMoveSearchInput'),
+        moveList: document.getElementById('noteMoveList'),
         pinBtn: document.getElementById('notePinBtn'),
         deleteBtn: document.getElementById('noteDeleteBtn'),
         saveStatus: document.getElementById('noteSaveStatus'),
@@ -396,58 +403,385 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         renderTree();
     }
 
-    function populateAreasSelect() {
-        const currentNoteArea = dom.areaSelect.value;
-        const currentNotebookArea = dom.notebookAreaSelect.value;
+    function clearDragState() {
+        state.dragPayload = null;
+        dom.treeContainer.classList.remove('is-dragging-page', 'is-dragging-notebook');
+        dom.treeContainer.querySelectorAll('.is-dragging, .is-drop-target').forEach((el) => {
+            el.classList.remove('is-dragging', 'is-drop-target');
+        });
+    }
 
-        dom.areaSelect.innerHTML = '<option value="">Sin área</option>';
+    function populateAreasSelect() {
+        const currentNotebookArea = dom.notebookAreaSelect.value;
         dom.notebookAreaSelect.innerHTML = '<option value="">Sin área</option>';
 
         getAreas().forEach((area) => {
-            const opt1 = document.createElement('option');
-            opt1.value = String(area.id);
-            opt1.textContent = area.name;
-            dom.areaSelect.appendChild(opt1);
-
-            const opt2 = document.createElement('option');
-            opt2.value = String(area.id);
-            opt2.textContent = area.name;
-            dom.notebookAreaSelect.appendChild(opt2);
+            const opt = document.createElement('option');
+            opt.value = String(area.id);
+            opt.textContent = area.name;
+            dom.notebookAreaSelect.appendChild(opt);
         });
-
-        if (state.activeNote) {
-            dom.areaSelect.value = state.activeNote.area_id ? String(state.activeNote.area_id) : '';
-        } else if (currentNoteArea) {
-            dom.areaSelect.value = currentNoteArea;
-        }
 
         if (currentNotebookArea) {
             dom.notebookAreaSelect.value = currentNotebookArea;
         }
-    }
-
-    function populateNotebooksSelect() {
-        const previousValue = dom.notebookSelect.value;
-        dom.notebookSelect.innerHTML = '<option value="">Sin cuaderno</option>';
-
-        state.allNotebooks.forEach((notebook) => {
-            const option = document.createElement('option');
-            option.value = String(notebook.id);
-            option.textContent = notebook.area_name
-                ? `${notebook.title} (${notebook.area_name})`
-                : notebook.title;
-            dom.notebookSelect.appendChild(option);
-        });
 
         if (state.activeNote) {
-            dom.notebookSelect.value = state.activeNote.notebook_id
-                ? String(state.activeNote.notebook_id)
-                : '';
-        } else if (previousValue) {
-            dom.notebookSelect.value = previousValue;
+            renderBreadcrumb();
+        }
+        if (!dom.movePopover.hidden) {
+            renderMovePopoverList();
         }
     }
 
+    /* Breadcrumb + Popover "Mover" */
+    function renderBreadcrumb() {
+        if (!state.activeNote) {
+            dom.breadcrumbContent.innerHTML = '<span class="crumb-muted">Sin cuaderno</span>';
+            return;
+        }
+
+        const areaId = state.activeNote.area_id ? Number(state.activeNote.area_id) : null;
+        const notebookId = state.activeNote.notebook_id ? Number(state.activeNote.notebook_id) : null;
+        const areaObj = areaId ? getAreas().find((a) => Number(a.id) === areaId) : null;
+        const nbObj = notebookId ? state.allNotebooks.find((nb) => Number(nb.id) === notebookId) : null;
+
+        const areaName = areaObj?.name || state.activeNote.area_name || '';
+        const areaColor = sanitizeColor(areaObj?.color || state.activeNote.area_color || '#64748b');
+        const nbTitle = nbObj?.title || state.activeNote.notebook_title || '';
+
+        const areaPart = areaName
+            ? `<span class="crumb-area"><span class="area-dot" style="background-color: ${areaColor};"></span><span>${escapeHtml(areaName)}</span></span>`
+            : `<span class="crumb-area crumb-muted"><span class="area-dot" style="background-color: #64748b;"></span><span>Sin área</span></span>`;
+
+        const nbPart = nbTitle
+            ? `<span class="crumb-notebook">${escapeHtml(nbTitle)}</span>`
+            : `<span class="crumb-notebook crumb-muted">Sin cuaderno</span>`;
+
+        dom.breadcrumbContent.innerHTML = `${areaPart}<span class="crumb-sep" aria-hidden="true">/</span>${nbPart}`;
+    }
+
+    function setMovePopoverExpanded(isOpen) {
+        dom.movePopover.hidden = !isOpen;
+        dom.breadcrumbBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        dom.moveBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+
+    function closeMovePopover() {
+        if (dom.movePopover.hidden) {
+            return;
+        }
+        setMovePopoverExpanded(false);
+        state.moveSearchQuery = '';
+        dom.moveSearchInput.value = '';
+    }
+
+    function openMovePopover() {
+        if (!state.activeNote) {
+            return;
+        }
+        if (!dom.movePopover.hidden) {
+            closeMovePopover();
+            return;
+        }
+        state.moveSearchQuery = '';
+        dom.moveSearchInput.value = '';
+        renderMovePopoverList();
+        setMovePopoverExpanded(true);
+        dom.moveSearchInput.focus();
+    }
+
+    function createMoveOptionButton({ label, isCurrent, colorDot = null, onClick }) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'move-option';
+        if (isCurrent) {
+            btn.classList.add('is-current');
+        }
+
+        const dotHtml = colorDot
+            ? `<span class="area-dot" style="background-color: ${sanitizeColor(colorDot)};"></span>`
+            : '';
+
+        const checkHtml = isCurrent
+            ? '<span class="move-option-check" aria-label="Ubicación actual">✓</span>'
+            : '';
+
+        btn.innerHTML = `
+            <span class="move-option-main">
+                ${dotHtml}
+                <span class="move-option-label">${escapeHtml(label)}</span>
+            </span>
+            ${checkHtml}
+        `;
+
+        btn.addEventListener('click', onClick);
+        return btn;
+    }
+
+    function renderMovePopoverList() {
+        const list = dom.moveList;
+        list.innerHTML = '';
+
+        if (!state.activeNote) {
+            return;
+        }
+
+        const currentAreaId = state.activeNote.area_id ? Number(state.activeNote.area_id) : null;
+        const currentNotebookId = state.activeNote.notebook_id ? Number(state.activeNote.notebook_id) : null;
+        const needle = state.moveSearchQuery.trim().toLowerCase();
+
+        const areas = getAreas();
+        const groups = new Map();
+
+        areas.forEach((area) => {
+            groups.set(Number(area.id), {
+                id: Number(area.id),
+                name: area.name,
+                color: sanitizeColor(area.color),
+                notebooks: [],
+            });
+        });
+
+        const unassignedNotebooks = [];
+        state.allNotebooks.forEach((nb) => {
+            const nbAreaId = nb.area_id ? Number(nb.area_id) : null;
+            if (nbAreaId && groups.has(nbAreaId)) {
+                groups.get(nbAreaId).notebooks.push(nb);
+            } else if (nbAreaId && nb.area_name) {
+                groups.set(nbAreaId, {
+                    id: nbAreaId,
+                    name: nb.area_name,
+                    color: sanitizeColor(nb.area_color),
+                    notebooks: [nb],
+                });
+            } else {
+                unassignedNotebooks.push(nb);
+            }
+        });
+
+        let hasResults = false;
+
+        // Cuadernos agrupados por Área
+        groups.forEach((group) => {
+            const areaMatches = !needle || group.name.toLowerCase().includes(needle);
+            const matchedNotebooks = areaMatches
+                ? group.notebooks
+                : group.notebooks.filter((nb) => String(nb.title || '').toLowerCase().includes(needle));
+
+            if (matchedNotebooks.length === 0) {
+                return;
+            }
+
+            hasResults = true;
+            const groupEl = document.createElement('div');
+            groupEl.className = 'move-group';
+
+            const header = document.createElement('div');
+            header.className = 'move-group-header';
+            header.innerHTML = `
+                <span class="area-dot" style="background-color: ${group.color};"></span>
+                <span>${escapeHtml(group.name)}</span>
+            `;
+            groupEl.appendChild(header);
+
+            matchedNotebooks.forEach((nb) => {
+                const nbId = Number(nb.id);
+                const isCurrent = currentNotebookId === nbId;
+                groupEl.appendChild(
+                    createMoveOptionButton({
+                        label: nb.title,
+                        isCurrent,
+                        onClick: () => moveActiveNoteTo({ areaId: group.id, notebookId: nbId }),
+                    })
+                );
+            });
+
+            list.appendChild(groupEl);
+        });
+
+        if (unassignedNotebooks.length > 0) {
+            const sinAreaMatches = !needle || 'sin área'.includes(needle) || 'sin area'.includes(needle);
+            const matchedUnassigned = sinAreaMatches
+                ? unassignedNotebooks
+                : unassignedNotebooks.filter((nb) => String(nb.title || '').toLowerCase().includes(needle));
+
+            if (matchedUnassigned.length > 0) {
+                hasResults = true;
+                const groupEl = document.createElement('div');
+                groupEl.className = 'move-group';
+                const header = document.createElement('div');
+                header.className = 'move-group-header';
+                header.innerHTML = '<span class="area-dot" style="background-color: #64748b;"></span><span>Sin área</span>';
+                groupEl.appendChild(header);
+
+                matchedUnassigned.forEach((nb) => {
+                    const nbId = Number(nb.id);
+                    const isCurrent = currentNotebookId === nbId;
+                    groupEl.appendChild(
+                        createMoveOptionButton({
+                            label: nb.title,
+                            isCurrent,
+                            onClick: () => moveActiveNoteTo({ areaId: null, notebookId: nbId }),
+                        })
+                    );
+                });
+
+                list.appendChild(groupEl);
+            }
+        }
+
+        // Sección "Sin cuaderno" (páginas sueltas)
+        const looseGroupMatches = !needle || 'sin cuaderno'.includes(needle) || 'suelta'.includes(needle);
+        const looseAreaMatches = areas.filter((a) => !needle || a.name.toLowerCase().includes(needle));
+
+        if (looseGroupMatches || looseAreaMatches.length > 0) {
+            const looseSection = document.createElement('div');
+            looseSection.className = 'move-group move-group--loose';
+
+            const header = document.createElement('div');
+            header.className = 'move-group-header';
+            header.textContent = 'Sin cuaderno';
+            looseSection.appendChild(header);
+
+            let looseItemsCount = 0;
+
+            if (looseGroupMatches) {
+                looseSection.appendChild(
+                    createMoveOptionButton({
+                        label: 'Dejar sin cuaderno (sin área)',
+                        isCurrent: currentNotebookId === null && currentAreaId === null,
+                        colorDot: '#64748b',
+                        onClick: () => moveActiveNoteTo({ areaId: null, notebookId: null }),
+                    })
+                );
+                looseItemsCount++;
+            }
+
+            looseAreaMatches.forEach((area) => {
+                const aId = Number(area.id);
+                looseSection.appendChild(
+                    createMoveOptionButton({
+                        label: `Solo en área: ${area.name}`,
+                        isCurrent: currentNotebookId === null && currentAreaId === aId,
+                        colorDot: area.color,
+                        onClick: () => moveActiveNoteTo({ areaId: aId, notebookId: null }),
+                    })
+                );
+                looseItemsCount++;
+            });
+
+            if (looseItemsCount > 0) {
+                hasResults = true;
+                list.appendChild(looseSection);
+            }
+        }
+
+        if (!hasResults) {
+            const empty = document.createElement('div');
+            empty.className = 'move-empty';
+            empty.textContent = 'Sin áreas ni cuadernos coincidentes.';
+            list.appendChild(empty);
+        }
+    }
+
+    async function moveActiveNoteTo({ areaId, notebookId }) {
+        if (!state.activeNote) {
+            return;
+        }
+
+        const currentAreaId = state.activeNote.area_id ? Number(state.activeNote.area_id) : null;
+        const currentNotebookId = state.activeNote.notebook_id ? Number(state.activeNote.notebook_id) : null;
+        const nextAreaId = areaId ? Number(areaId) : null;
+        const nextNotebookId = notebookId ? Number(notebookId) : null;
+
+        if (currentAreaId === nextAreaId && currentNotebookId === nextNotebookId) {
+            closeMovePopover();
+            return;
+        }
+
+        await flushPendingSave();
+
+        try {
+            const updated = await updateNote(state.activeNote.id, {
+                area_id: nextAreaId,
+                notebook_id: nextNotebookId,
+            });
+            state.activeNote = updated;
+            if (nextNotebookId) {
+                expandNotebook(nextNotebookId);
+            } else {
+                state.collapsedSections.loose = false;
+                saveCollapsedSections(state.collapsedSections);
+            }
+            closeMovePopover();
+            renderBreadcrumb();
+            await loadTreeData();
+            showToast('Página movida');
+        } catch (error) {
+            showToast(`No se pudo mover la página: ${error.message}`, 'error');
+        }
+    }
+
+    /* Drag & Drop helpers */
+    async function movePageByDrag(pageId, targetNotebookId, targetAreaId, { isLoose = false } = {}) {
+        const noteId = Number(pageId);
+        if (!noteId) {
+            return;
+        }
+
+        const isActive = state.activeNote && Number(state.activeNote.id) === noteId;
+        if (isActive) {
+            await flushPendingSave();
+        }
+
+        const payload = isLoose
+            ? { notebook_id: null }
+            : { notebook_id: Number(targetNotebookId), area_id: targetAreaId ? Number(targetAreaId) : null };
+
+        try {
+            const updated = await updateNote(noteId, payload);
+            if (isActive) {
+                state.activeNote = updated;
+                renderBreadcrumb();
+            }
+            if (isLoose) {
+                state.collapsedSections.loose = false;
+                saveCollapsedSections(state.collapsedSections);
+            } else {
+                expandNotebook(targetNotebookId);
+            }
+            await loadTreeData();
+            showToast(isLoose ? 'Página movida a Páginas sueltas' : 'Página movida');
+        } catch (error) {
+            showToast(`No se pudo mover la página: ${error.message}`, 'error');
+        }
+    }
+
+    async function moveNotebookToArea(notebookId, targetAreaId) {
+        const nbId = Number(notebookId);
+        const nextAreaId = targetAreaId ? Number(targetAreaId) : null;
+        if (!nbId) {
+            return;
+        }
+
+        try {
+            await updateNotebook(nbId, { area_id: nextAreaId });
+            await loadTreeData();
+            if (state.activeNote && Number(state.activeNote.notebook_id) === nbId) {
+                const refreshed = await fetchNote({ id: state.activeNote.id }).catch(() => null);
+                if (refreshed) {
+                    state.activeNote = refreshed;
+                    renderBreadcrumb();
+                }
+            }
+            showToast('Cuaderno reubicado');
+        } catch (error) {
+            showToast(`No se pudo mover el cuaderno: ${error.message}`, 'error');
+        }
+    }
+
+    /* Renderizado del árbol */
     function noteMatchesQuery(note, needle) {
         if (!needle) {
             return true;
@@ -469,11 +803,30 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         return title.includes(needle) || desc.includes(needle);
     }
 
+    function createInlineAddPageButton(notebookId, areaId) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tree-inline-add-btn';
+        btn.textContent = '+ Nueva página';
+        btn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (notebookId) {
+                expandNotebook(notebookId);
+            }
+            createAndOpenNote(null, '', {
+                notebookId: notebookId ? Number(notebookId) : null,
+                areaId,
+            });
+        });
+        return btn;
+    }
+
     function createPageItemElement(note, { showNotebookHint = false } = {}) {
         const activeId = state.activeNote ? Number(state.activeNote.id) : null;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'tree-page-item';
+        btn.draggable = true;
         btn.setAttribute('role', 'treeitem');
         if (Number(note.id) === activeId) {
             btn.classList.add('is-active');
@@ -506,11 +859,31 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         `;
 
         btn.addEventListener('click', () => openNoteById(note.id));
+
+        btn.addEventListener('dragstart', (event) => {
+            event.stopPropagation();
+            state.dragPayload = {
+                type: 'page',
+                id: Number(note.id),
+                notebookId: note.notebook_id ? Number(note.notebook_id) : null,
+                areaId: note.area_id ? Number(note.area_id) : null,
+            };
+            btn.classList.add('is-dragging');
+            dom.treeContainer.classList.add('is-dragging-page');
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', `page:${note.id}`);
+            }
+        });
+
+        btn.addEventListener('dragend', clearDragState);
+
         return btn;
     }
 
-    function createNotebookNodeElement(notebook, pages, { isSearching }) {
+    function createNotebookNodeElement(notebook, pages, { isSearching, showingAllAreas }) {
         const notebookId = Number(notebook.id);
+        const notebookAreaId = notebook.area_id ? Number(notebook.area_id) : null;
         const isExpanded = isSearching || state.expandedNotebooks.has(notebookId);
 
         const group = document.createElement('div');
@@ -520,6 +893,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
         const row = document.createElement('div');
         row.className = 'tree-notebook-row';
+        row.draggable = showingAllAreas;
         if (state.activeNote && Number(state.activeNote.notebook_id) === notebookId) {
             row.classList.add('has-active-page');
         }
@@ -551,7 +925,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             expandNotebook(notebookId);
             createAndOpenNote(null, '', {
                 notebookId,
-                areaId: notebook.area_id ? Number(notebook.area_id) : getAreaFilter(),
+                areaId: notebookAreaId ?? getAreaFilter(),
             });
         });
 
@@ -576,6 +950,60 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
         row.appendChild(toggleBtn);
         row.appendChild(actions);
+
+        // Drag cuaderno (solo en "Todas las áreas")
+        row.addEventListener('dragstart', (event) => {
+            if (!showingAllAreas || event.target.closest('.tree-action-btn')) {
+                event.preventDefault();
+                return;
+            }
+            event.stopPropagation();
+            state.dragPayload = {
+                type: 'notebook',
+                id: notebookId,
+                areaId: notebookAreaId,
+            };
+            row.classList.add('is-dragging');
+            dom.treeContainer.classList.add('is-dragging-notebook');
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', `notebook:${notebookId}`);
+            }
+        });
+
+        row.addEventListener('dragend', clearDragState);
+
+        // Drop página sobre cuaderno
+        row.addEventListener('dragover', (event) => {
+            const payload = state.dragPayload;
+            if (!payload || payload.type !== 'page' || payload.notebookId === notebookId) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+            row.classList.add('is-drop-target');
+        });
+
+        row.addEventListener('dragleave', (event) => {
+            if (!row.contains(event.relatedTarget)) {
+                row.classList.remove('is-drop-target');
+            }
+        });
+
+        row.addEventListener('drop', (event) => {
+            const payload = state.dragPayload;
+            if (!payload || payload.type !== 'page' || payload.notebookId === notebookId) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            clearDragState();
+            movePageByDrag(payload.id, notebookId, notebookAreaId);
+        });
+
         group.appendChild(row);
 
         if (isExpanded) {
@@ -584,14 +1012,25 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             pagesList.setAttribute('role', 'group');
 
             if (pages.length === 0) {
-                const emptyPage = document.createElement('div');
-                emptyPage.className = 'tree-pages-empty';
-                emptyPage.textContent = isSearching ? 'Sin páginas coincidentes' : 'Sin páginas aún';
-                pagesList.appendChild(emptyPage);
+                if (isSearching) {
+                    const emptyPage = document.createElement('div');
+                    emptyPage.className = 'tree-pages-empty';
+                    emptyPage.textContent = 'Sin páginas coincidentes';
+                    pagesList.appendChild(emptyPage);
+                } else {
+                    pagesList.appendChild(
+                        createInlineAddPageButton(notebookId, notebookAreaId ?? getAreaFilter())
+                    );
+                }
             } else {
                 pages.forEach((note) => {
                     pagesList.appendChild(createPageItemElement(note));
                 });
+                if (!isSearching) {
+                    pagesList.appendChild(
+                        createInlineAddPageButton(notebookId, notebookAreaId ?? getAreaFilter())
+                    );
+                }
             }
 
             group.appendChild(pagesList);
@@ -600,7 +1039,89 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         return group;
     }
 
-    function createCollapsibleSection({ key, label, count, pages, isSearching, accentClass = '', showNotebookHint = false, addLooseAction = false }) {
+    function bindLooseDropTarget(el) {
+        el.addEventListener('dragover', (event) => {
+            const payload = state.dragPayload;
+            if (!payload || payload.type !== 'page' || payload.notebookId === null) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+            el.classList.add('is-drop-target');
+        });
+
+        el.addEventListener('dragleave', (event) => {
+            if (!el.contains(event.relatedTarget)) {
+                el.classList.remove('is-drop-target');
+            }
+        });
+
+        el.addEventListener('drop', (event) => {
+            const payload = state.dragPayload;
+            if (!payload || payload.type !== 'page' || payload.notebookId === null) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            clearDragState();
+            movePageByDrag(payload.id, null, null, { isLoose: true });
+        });
+    }
+
+    function bindAreaDropTarget(groupEl, targetAreaId) {
+        groupEl.addEventListener('dragover', (event) => {
+            const payload = state.dragPayload;
+            if (!payload || payload.type !== 'notebook') {
+                return;
+            }
+            const normalizedTarget = targetAreaId ? Number(targetAreaId) : null;
+            if (payload.areaId === normalizedTarget) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'move';
+            }
+            groupEl.classList.add('is-drop-target');
+        });
+
+        groupEl.addEventListener('dragleave', (event) => {
+            if (!groupEl.contains(event.relatedTarget)) {
+                groupEl.classList.remove('is-drop-target');
+            }
+        });
+
+        groupEl.addEventListener('drop', (event) => {
+            const payload = state.dragPayload;
+            if (!payload || payload.type !== 'notebook') {
+                return;
+            }
+            const normalizedTarget = targetAreaId ? Number(targetAreaId) : null;
+            if (payload.areaId === normalizedTarget) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            clearDragState();
+            moveNotebookToArea(payload.id, normalizedTarget);
+        });
+    }
+
+    function createCollapsibleSection({
+        key,
+        label,
+        count,
+        pages,
+        isSearching,
+        accentClass = '',
+        showNotebookHint = false,
+        addLooseAction = false,
+        acceptLooseDrop = false,
+    }) {
         const isCollapsed = !isSearching && Boolean(state.collapsedSections[key]);
         const section = document.createElement('div');
         section.className = `tree-section ${accentClass}`.trim();
@@ -647,6 +1168,10 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             section.appendChild(list);
         }
 
+        if (acceptLooseDrop) {
+            bindLooseDropTarget(section);
+        }
+
         return section;
     }
 
@@ -659,7 +1184,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         const areaFilter = getAreaFilter();
         const showingAllAreas = areaFilter === null;
 
-        // Índice de páginas por cuaderno
         const pagesByNotebook = new Map();
         const loosePages = [];
 
@@ -675,7 +1199,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             }
         });
 
-        // Filtrar cuadernos y páginas según búsqueda
         const visibleNotebookEntries = [];
         state.notebooks.forEach((notebook) => {
             const nbId = Number(notebook.id);
@@ -706,7 +1229,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
         let renderedAny = false;
 
-        // 1. Bloque ★ Fijadas (arriba, colapsable, solo si hay páginas fijadas)
+        // 1. Bloque ★ Fijadas
         if (pinnedPages.length > 0) {
             container.appendChild(
                 createCollapsibleSection({
@@ -722,7 +1245,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             renderedAny = true;
         }
 
-        // 2. Cuadernos agrupados por Área (o lista directa si hay un Área activa en el sidebar)
+        // 2. Cuadernos agrupados por Área
         if (visibleNotebookEntries.length > 0) {
             renderedAny = true;
             if (showingAllAreas) {
@@ -762,6 +1285,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                     }
                     const areaGroupEl = document.createElement('div');
                     areaGroupEl.className = 'tree-area-group';
+                    areaGroupEl.dataset.areaId = String(groupData.id);
 
                     const areaHeader = document.createElement('div');
                     areaHeader.className = 'tree-area-header';
@@ -772,15 +1296,19 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                     areaGroupEl.appendChild(areaHeader);
 
                     groupData.entries.forEach(({ notebook, pages }) => {
-                        areaGroupEl.appendChild(createNotebookNodeElement(notebook, pages, { isSearching }));
+                        areaGroupEl.appendChild(
+                            createNotebookNodeElement(notebook, pages, { isSearching, showingAllAreas })
+                        );
                     });
 
+                    bindAreaDropTarget(areaGroupEl, groupData.id);
                     container.appendChild(areaGroupEl);
                 });
 
                 if (unassignedEntries.length > 0) {
                     const areaGroupEl = document.createElement('div');
                     areaGroupEl.className = 'tree-area-group';
+                    areaGroupEl.dataset.areaId = '';
 
                     const areaHeader = document.createElement('div');
                     areaHeader.className = 'tree-area-header';
@@ -791,22 +1319,27 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                     areaGroupEl.appendChild(areaHeader);
 
                     unassignedEntries.forEach(({ notebook, pages }) => {
-                        areaGroupEl.appendChild(createNotebookNodeElement(notebook, pages, { isSearching }));
+                        areaGroupEl.appendChild(
+                            createNotebookNodeElement(notebook, pages, { isSearching, showingAllAreas })
+                        );
                     });
 
+                    bindAreaDropTarget(areaGroupEl, null);
                     container.appendChild(areaGroupEl);
                 }
             } else {
                 const directGroup = document.createElement('div');
                 directGroup.className = 'tree-area-group';
                 visibleNotebookEntries.forEach(({ notebook, pages }) => {
-                    directGroup.appendChild(createNotebookNodeElement(notebook, pages, { isSearching }));
+                    directGroup.appendChild(
+                        createNotebookNodeElement(notebook, pages, { isSearching, showingAllAreas: false })
+                    );
                 });
                 container.appendChild(directGroup);
             }
         }
 
-        // 3. Bloque Páginas sueltas (sin cuaderno asignado)
+        // 3. Bloque Páginas sueltas (con dropzone fallback si aún no hay páginas sueltas)
         if (visibleLoosePages.length > 0) {
             container.appendChild(
                 createCollapsibleSection({
@@ -817,9 +1350,17 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                     isSearching,
                     accentClass: 'tree-section--loose',
                     addLooseAction: true,
+                    acceptLooseDrop: true,
                 })
             );
             renderedAny = true;
+        } else if (!isSearching) {
+            const dropzone = document.createElement('div');
+            dropzone.id = 'treeLooseDropzone';
+            dropzone.className = 'tree-loose-dropzone';
+            dropzone.textContent = 'Soltar aquí para dejar como página suelta';
+            bindLooseDropTarget(dropzone);
+            container.appendChild(dropzone);
         }
 
         if (!renderedAny) {
@@ -849,7 +1390,12 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 expandNotebook(state.activeNote.notebook_id);
             }
 
-            populateNotebooksSelect();
+            if (state.activeNote) {
+                renderBreadcrumb();
+            }
+            if (!dom.movePopover.hidden) {
+                renderMovePopoverList();
+            }
             renderTree();
 
             if (selectFirstIfEmpty && !state.activeNote && state.notes.length > 0) {
@@ -962,6 +1508,8 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
     }
 
     async function renderActiveNote() {
+        closeMovePopover();
+
         if (!state.activeNote) {
             dom.editorShell.hidden = true;
             dom.emptyState.hidden = false;
@@ -973,8 +1521,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         dom.editorShell.hidden = false;
 
         dom.titleInput.value = state.activeNote.title || '';
-        dom.areaSelect.value = state.activeNote.area_id ? String(state.activeNote.area_id) : '';
-        dom.notebookSelect.value = state.activeNote.notebook_id ? String(state.activeNote.notebook_id) : '';
+        renderBreadcrumb();
         updatePinButton(state.activeNote.is_pinned);
         renderBacklinks(state.activeNote.backlinks);
         setSaveStatus('Guardado', 'saved');
@@ -1021,11 +1568,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             return;
         }
 
-        const previousNotebookId = state.activeNote.notebook_id
-            ? Number(state.activeNote.notebook_id)
-            : null;
-        const nextNotebookId = dom.notebookSelect.value ? Number(dom.notebookSelect.value) : null;
-
         let serializedContent = state.activeNote.content_md || '';
         if (state.editorInstance && !state.isHydratingEditor) {
             try {
@@ -1041,8 +1583,8 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
         const payload = {
             title,
-            area_id: dom.areaSelect.value ? Number(dom.areaSelect.value) : null,
-            notebook_id: nextNotebookId,
+            area_id: state.activeNote.area_id ? Number(state.activeNote.area_id) : null,
+            notebook_id: state.activeNote.notebook_id ? Number(state.activeNote.notebook_id) : null,
             content_md: serializedContent,
             is_pinned: Number(state.activeNote.is_pinned) === 1 ? 1 : 0,
         };
@@ -1055,14 +1597,12 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             const updated = await updateNote(noteId, payload);
             if (state.activeNote && Number(state.activeNote.id) === noteId) {
                 state.activeNote = updated;
+                renderBreadcrumb();
                 renderBacklinks(updated.backlinks);
                 updatePinButton(updated.is_pinned);
                 setSaveStatus(state.dirty ? 'Sin guardar' : 'Guardado', state.dirty ? 'dirty' : 'saved');
             }
             syncNoteInState(updated);
-            if (previousNotebookId !== nextNotebookId) {
-                await loadTreeData();
-            }
         } catch (error) {
             state.dirty = true;
             setSaveStatus('Error al guardar', 'error');
@@ -1252,8 +1792,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 const refreshedActive = await fetchNote({ id: state.activeNote.id }).catch(() => null);
                 if (refreshedActive) {
                     state.activeNote = refreshedActive;
-                    dom.areaSelect.value = refreshedActive.area_id ? String(refreshedActive.area_id) : '';
-                    dom.notebookSelect.value = refreshedActive.notebook_id ? String(refreshedActive.notebook_id) : '';
+                    renderBreadcrumb();
                     renderBacklinks(refreshedActive.backlinks);
                 }
             }
@@ -1282,7 +1821,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             if (state.activeNote && Number(state.activeNote.notebook_id) === deletedId) {
                 state.activeNote.notebook_id = null;
                 state.activeNote.notebook_title = null;
-                dom.notebookSelect.value = '';
+                renderBreadcrumb();
             }
             closeNotebookModal();
             showToast('Cuaderno eliminado');
@@ -1305,9 +1844,27 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             }
         });
 
+        dom.breadcrumbBtn.addEventListener('click', openMovePopover);
+        dom.moveBtn.addEventListener('click', openMovePopover);
+        dom.moveSearchInput.addEventListener('input', () => {
+            state.moveSearchQuery = dom.moveSearchInput.value;
+            renderMovePopoverList();
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!dom.movePopover.hidden && !dom.locationWrap.contains(event.target)) {
+                closeMovePopover();
+            }
+        });
+
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !dom.notebookModal.hidden) {
-                closeNotebookModal();
+            if (event.key === 'Escape') {
+                if (!dom.movePopover.hidden) {
+                    closeMovePopover();
+                }
+                if (!dom.notebookModal.hidden) {
+                    closeNotebookModal();
+                }
             }
         });
 
@@ -1321,22 +1878,6 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         });
 
         dom.titleInput.addEventListener('input', scheduleAutosave);
-
-        dom.areaSelect.addEventListener('change', () => {
-            if (!state.activeNote) {
-                return;
-            }
-            state.dirty = true;
-            flushPendingSave();
-        });
-
-        dom.notebookSelect.addEventListener('change', () => {
-            if (!state.activeNote) {
-                return;
-            }
-            state.dirty = true;
-            flushPendingSave();
-        });
 
         dom.pinBtn.addEventListener('click', () => {
             if (!state.activeNote) {

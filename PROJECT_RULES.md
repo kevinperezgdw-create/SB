@@ -29,3 +29,6 @@ Aplicación web personal (**Second Brain**) inspirada en **Obsidian** (notas en 
 - **Variables de entorno:** Las credenciales reales residen únicamente en `.env` (excluido en `.gitignore`). `.env.example` mantiene la plantilla sin secretos.
 - **Seguridad:** Sentencias preparadas en todas las consultas SQL, escape estricto en salidas HTML (`htmlspecialchars`), y validación de entradas en cada endpoint.
 - **Control de versiones:** Rama principal `main` con commits atómicos y descriptivos (estilo Conventional Commits).
+
+## 6. Documentación viva de la plataforma
+- **Actualización obligatoria:** Cada vez que se implemente o modifique una funcionalidad en **Second Brain**, es obligatorio actualizar [assets/js/docs.js](assets/js/docs.js) con su documentación de uso correspondiente y agregar una entrada en la sección de **Novedades / Changelog**.

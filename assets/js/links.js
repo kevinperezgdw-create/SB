@@ -32,6 +32,15 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
         editingLinkId: null,
         searchTimer: null,
         initialized: false,
+        drawer: {
+            isOpen: false,
+            links: [],
+            searchQuery: '',
+            areaFilter: '',
+            editingId: null,
+            formVisible: false,
+            searchTimer: null,
+        },
     };
 
     const dom = {
@@ -52,6 +61,25 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
         notesInput: document.getElementById('linkNotes'),
         deleteBtn: document.getElementById('linkDeleteBtn'),
         cancelBtn: document.getElementById('linkCancelBtn'),
+        drawerToggleBtn: document.getElementById('quickLinksToggleBtn'),
+        drawerBackdrop: document.getElementById('quickLinksBackdrop'),
+        drawer: document.getElementById('quickLinksDrawer'),
+        drawerCloseBtn: document.getElementById('quickLinksCloseBtn'),
+        drawerCountBadge: document.getElementById('quickLinksCountBadge'),
+        drawerAddToggleBtn: document.getElementById('quickLinksAddToggleBtn'),
+        drawerSearchInput: document.getElementById('quickLinksSearchInput'),
+        drawerAreaFilter: document.getElementById('quickLinksAreaFilter'),
+        drawerForm: document.getElementById('quickLinksForm'),
+        drawerFormTitle: document.getElementById('quickLinksFormTitle'),
+        drawerFormCancelBtn: document.getElementById('quickLinksFormCancelBtn'),
+        drawerFormId: document.getElementById('quickLinkFormId'),
+        drawerFormTitleInput: document.getElementById('quickLinkFormTitle'),
+        drawerFormUrlInput: document.getElementById('quickLinkFormUrl'),
+        drawerFormToolSelect: document.getElementById('quickLinkFormTool'),
+        drawerFormAreaSelect: document.getElementById('quickLinkFormArea'),
+        drawerFormNotesInput: document.getElementById('quickLinkFormNotes'),
+        drawerFormSubmitBtn: document.getElementById('quickLinkFormSubmitBtn'),
+        drawerList: document.getElementById('quickLinksList'),
     };
 
     function sanitizeColor(color) {
@@ -76,20 +104,32 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
         }
     }
 
-    function populateAreaSelect() {
-        const previousValue = dom.areaSelect.value;
-        dom.areaSelect.innerHTML = '<option value="">Sin espacio</option>';
+    function fillSelectWithAreas(selectEl, emptyLabel, keepValue = null) {
+        if (!selectEl) {
+            return;
+        }
+        const previousValue = keepValue !== null ? keepValue : selectEl.value;
+        selectEl.innerHTML = `<option value="">${escapeHtml(emptyLabel)}</option>`;
 
         getAreas().forEach((area) => {
             const option = document.createElement('option');
             option.value = String(area.id);
             option.textContent = area.name;
-            dom.areaSelect.appendChild(option);
+            selectEl.appendChild(option);
         });
 
-        if (previousValue) {
-            dom.areaSelect.value = previousValue;
+        if (previousValue && Array.from(selectEl.options).some((opt) => opt.value === String(previousValue))) {
+            selectEl.value = String(previousValue);
+        } else {
+            selectEl.value = '';
         }
+    }
+
+    function populateAreaSelect() {
+        fillSelectWithAreas(dom.areaSelect, 'Sin espacio');
+        fillSelectWithAreas(dom.drawerAreaFilter, 'Todos los espacios', state.drawer.areaFilter);
+        state.drawer.areaFilter = dom.drawerAreaFilter ? dom.drawerAreaFilter.value : '';
+        fillSelectWithAreas(dom.drawerFormAreaSelect, 'Sin espacio');
     }
 
     async function copyToClipboard(text) {
@@ -240,6 +280,210 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
         }
     }
 
+    function renderDrawerList() {
+        const total = state.drawer.links.length;
+        dom.drawerCountBadge.textContent = total === 1 ? '1 recurso' : `${total} recursos`;
+        dom.drawerList.innerHTML = '';
+
+        if (total === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'drawer-empty';
+            empty.textContent = state.drawer.searchQuery || state.drawer.areaFilter
+                ? 'Sin enlaces coincidentes con el filtro actual.'
+                : 'Aún no hay enlaces guardados. Pulsa "+ Nuevo" para agregar uno.';
+            dom.drawerList.appendChild(empty);
+            return;
+        }
+
+        state.drawer.links.forEach((link) => {
+            const card = document.createElement('article');
+            card.className = 'drawer-link-card';
+
+            const safeUrl = sanitizeSafeUrl(link.url);
+            const toolBadge = link.tool
+                ? `<span class="badge badge-tool">${escapeHtml(link.tool)}</span>`
+                : '';
+
+            const areaBadge = link.area_name
+                ? `<span class="badge badge-area">
+                       <span class="badge-area-dot" style="background-color: ${sanitizeColor(link.area_color)};"></span>
+                       <span>${escapeHtml(link.area_name)}</span>
+                   </span>`
+                : '';
+
+            const notesHtml = link.notes
+                ? `<p class="drawer-link-notes">${escapeHtml(link.notes)}</p>`
+                : '';
+
+            card.innerHTML = `
+                <h3 class="drawer-link-title">${escapeHtml(link.title)}</h3>
+                <div class="drawer-link-badges">${toolBadge}${areaBadge}</div>
+                <div class="drawer-link-url" title="${escapeHtml(link.url)}">${escapeHtml(formatDisplayUrl(link.url))}</div>
+                ${notesHtml}
+                <div class="drawer-link-actions">
+                    <a class="link-action-btn link-action-btn--primary" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Abrir</a>
+                    <button type="button" class="link-action-btn" data-action="copy">Copiar URL</button>
+                    <button type="button" class="link-action-btn" data-action="edit">Editar</button>
+                    <button type="button" class="link-action-btn link-action-btn--danger" data-action="delete">Eliminar</button>
+                </div>
+            `;
+
+            const copyBtn = card.querySelector('[data-action="copy"]');
+            copyBtn.addEventListener('click', async () => {
+                try {
+                    await copyToClipboard(link.url);
+                    copyBtn.textContent = '¡Copiado!';
+                    copyBtn.classList.add('is-copied');
+                    showToast('URL copiada al portapapeles');
+                    window.setTimeout(() => {
+                        copyBtn.textContent = 'Copiar URL';
+                        copyBtn.classList.remove('is-copied');
+                    }, 1600);
+                } catch {
+                    showToast('No se pudo copiar la URL.', 'error');
+                }
+            });
+
+            card.querySelector('[data-action="edit"]').addEventListener('click', () => {
+                openDrawerForm(link);
+            });
+
+            card.querySelector('[data-action="delete"]').addEventListener('click', () => {
+                handleDelete(link);
+            });
+
+            dom.drawerList.appendChild(card);
+        });
+    }
+
+    async function loadDrawerLinks() {
+        try {
+            state.drawer.links = await fetchLinks({
+                areaId: state.drawer.areaFilter ? Number(state.drawer.areaFilter) : null,
+                q: state.drawer.searchQuery,
+            });
+            renderDrawerList();
+        } catch (error) {
+            showToast(`Error cargando enlaces rápidos: ${error.message}`, 'error');
+        }
+    }
+
+    function openDrawerForm(link = null) {
+        state.drawer.formVisible = true;
+        dom.drawerForm.hidden = false;
+
+        if (link) {
+            state.drawer.editingId = Number(link.id);
+            dom.drawerFormTitle.textContent = 'Editar enlace';
+            dom.drawerFormSubmitBtn.textContent = 'Actualizar';
+            dom.drawerFormId.value = String(link.id);
+            dom.drawerFormTitleInput.value = link.title || '';
+            dom.drawerFormUrlInput.value = link.url || '';
+            dom.drawerFormToolSelect.value = link.tool || 'Otro';
+            dom.drawerFormAreaSelect.value = link.area_id ? String(link.area_id) : '';
+            dom.drawerFormNotesInput.value = link.notes || '';
+        } else {
+            state.drawer.editingId = null;
+            dom.drawerFormTitle.textContent = 'Nuevo enlace rápido';
+            dom.drawerFormSubmitBtn.textContent = 'Guardar enlace';
+            dom.drawerForm.reset();
+            dom.drawerFormId.value = '';
+            dom.drawerFormToolSelect.value = 'Gemini';
+            dom.drawerFormAreaSelect.value = state.drawer.areaFilter || '';
+        }
+
+        dom.drawerFormTitleInput.focus();
+    }
+
+    function closeDrawerForm() {
+        state.drawer.formVisible = false;
+        state.drawer.editingId = null;
+        dom.drawerForm.hidden = true;
+        dom.drawerForm.reset();
+        dom.drawerFormId.value = '';
+    }
+
+    async function openDrawer() {
+        state.drawer.isOpen = true;
+        populateAreaSelect();
+
+        const globalArea = getAreaFilter();
+        state.drawer.areaFilter = globalArea !== null ? String(globalArea) : '';
+        dom.drawerAreaFilter.value = state.drawer.areaFilter;
+
+        dom.drawerBackdrop.hidden = false;
+        dom.drawer.hidden = false;
+        dom.drawerToggleBtn.setAttribute('aria-expanded', 'true');
+        dom.drawerToggleBtn.classList.add('is-active');
+
+        await loadDrawerLinks();
+        dom.drawerSearchInput.focus();
+    }
+
+    function closeDrawer() {
+        if (!state.drawer.isOpen) {
+            return;
+        }
+        state.drawer.isOpen = false;
+        closeDrawerForm();
+        dom.drawerBackdrop.hidden = true;
+        dom.drawer.hidden = true;
+        dom.drawerToggleBtn.setAttribute('aria-expanded', 'false');
+        dom.drawerToggleBtn.classList.remove('is-active');
+    }
+
+    function toggleDrawer() {
+        if (state.drawer.isOpen) {
+            closeDrawer();
+        } else {
+            openDrawer();
+        }
+    }
+
+    async function handleDrawerFormSubmit(event) {
+        event.preventDefault();
+
+        const title = dom.drawerFormTitleInput.value.trim();
+        const url = dom.drawerFormUrlInput.value.trim();
+
+        if (!title) {
+            showToast('El título es obligatorio.', 'error');
+            dom.drawerFormTitleInput.focus();
+            return;
+        }
+
+        if (!/^https?:\/\/.+/i.test(url)) {
+            showToast('La URL debe empezar por http:// o https://.', 'error');
+            dom.drawerFormUrlInput.focus();
+            return;
+        }
+
+        const payload = {
+            title,
+            url,
+            tool: dom.drawerFormToolSelect.value || null,
+            area_id: dom.drawerFormAreaSelect.value ? Number(dom.drawerFormAreaSelect.value) : null,
+            notes: dom.drawerFormNotesInput.value.trim() || null,
+        };
+
+        try {
+            if (state.drawer.editingId) {
+                await updateLink(state.drawer.editingId, payload);
+                showToast('Enlace actualizado');
+            } else {
+                await createLink(payload);
+                showToast('Enlace guardado');
+            }
+            closeDrawerForm();
+            await loadDrawerLinks();
+            if (state.initialized) {
+                await loadLinks();
+            }
+        } catch (error) {
+            showToast(error.message, 'error');
+        }
+    }
+
     async function handleFormSubmit(event) {
         event.preventDefault();
 
@@ -276,13 +520,19 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
             }
             closeModal();
             await loadLinks();
+            if (state.drawer.isOpen) {
+                await loadDrawerLinks();
+            }
         } catch (error) {
             showToast(error.message, 'error');
         }
     }
 
     async function handleDelete(link) {
-        const target = link || state.links.find((item) => Number(item.id) === state.editingLinkId);
+        const target =
+            link ||
+            state.links.find((item) => Number(item.id) === state.editingLinkId) ||
+            state.drawer.links.find((item) => Number(item.id) === state.editingLinkId);
         if (!target) {
             return;
         }
@@ -295,8 +545,18 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
         try {
             await deleteLink(target.id);
             closeModal();
+            if (state.drawer.editingId === Number(target.id)) {
+                closeDrawerForm();
+            }
             showToast('Enlace eliminado');
-            await loadLinks();
+            const reloads = [];
+            if (state.initialized) {
+                reloads.push(loadLinks());
+            }
+            if (state.drawer.isOpen) {
+                reloads.push(loadDrawerLinks());
+            }
+            await Promise.all(reloads);
         } catch (error) {
             showToast(`No se pudo eliminar el enlace: ${error.message}`, 'error');
         }
@@ -330,9 +590,42 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
             }
         });
 
+        dom.drawerToggleBtn.addEventListener('click', toggleDrawer);
+        dom.drawerCloseBtn.addEventListener('click', closeDrawer);
+        dom.drawerBackdrop.addEventListener('click', closeDrawer);
+        dom.drawerAddToggleBtn.addEventListener('click', () => {
+            if (state.drawer.formVisible && state.drawer.editingId === null) {
+                closeDrawerForm();
+            } else {
+                openDrawerForm(null);
+            }
+        });
+        dom.drawerFormCancelBtn.addEventListener('click', closeDrawerForm);
+        dom.drawerForm.addEventListener('submit', handleDrawerFormSubmit);
+
+        dom.drawerSearchInput.addEventListener('input', () => {
+            state.drawer.searchQuery = dom.drawerSearchInput.value;
+            if (state.drawer.searchTimer) {
+                window.clearTimeout(state.drawer.searchTimer);
+            }
+            state.drawer.searchTimer = window.setTimeout(() => {
+                loadDrawerLinks();
+            }, 220);
+        });
+
+        dom.drawerAreaFilter.addEventListener('change', () => {
+            state.drawer.areaFilter = dom.drawerAreaFilter.value;
+            loadDrawerLinks();
+        });
+
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !dom.modal.hidden) {
+            if (event.key !== 'Escape') {
+                return;
+            }
+            if (!dom.modal.hidden) {
                 closeModal();
+            } else if (state.drawer.isOpen) {
+                closeDrawer();
             }
         });
     }
@@ -347,6 +640,9 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
         },
         onAreasLoaded() {
             populateAreaSelect();
+            if (state.drawer.isOpen) {
+                loadDrawerLinks();
+            }
         },
         async onAreaFilterChange() {
             if (state.initialized) {

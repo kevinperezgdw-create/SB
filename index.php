@@ -16,6 +16,16 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Second Brain — Tareas y Conocimiento</title>
+    <script>
+        (function () {
+            try {
+                var s = window.localStorage.getItem('sb_font_scale');
+                document.documentElement.dataset.fontScale = (s === 'sm' || s === 'md' || s === 'lg') ? s : 'md';
+            } catch (e) {
+                document.documentElement.dataset.fontScale = 'md';
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="assets/css/app.css?v=<?= $cssVersion ?>">
 </head>
 <body>
@@ -61,6 +71,14 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                         </svg>
                         <span>Enlaces</span>
                     </button>
+                    <button type="button" class="nav-item" data-module="docs">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <span>Guía de uso</span>
+                    </button>
                 </nav>
 
                 <section class="sidebar-section sidebar-section--scroll" aria-label="Filtros por Espacio">
@@ -100,14 +118,31 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                     <div class="area-active-chip" id="activeAreaChip" hidden></div>
                 </div>
 
-                <div class="topbar-actions" id="topbarTasksActions">
-                    <div class="priority-filter-group" id="priorityFilterGroup" role="group" aria-label="Filtrar por prioridad">
-                        <button type="button" class="filter-pill is-active" data-priority="">Todas</button>
-                        <button type="button" class="filter-pill" data-priority="high">Alta</button>
-                        <button type="button" class="filter-pill" data-priority="medium">Media</button>
-                        <button type="button" class="filter-pill" data-priority="low">Baja</button>
+                <div class="topbar-right">
+                    <div class="topbar-actions" id="topbarTasksActions">
+                        <div class="priority-filter-group" id="priorityFilterGroup" role="group" aria-label="Filtrar por prioridad">
+                            <button type="button" class="filter-pill is-active" data-priority="">Todas</button>
+                            <button type="button" class="filter-pill" data-priority="high">Alta</button>
+                            <button type="button" class="filter-pill" data-priority="medium">Media</button>
+                            <button type="button" class="filter-pill" data-priority="low">Baja</button>
+                        </div>
+                        <button type="button" class="btn-primary" id="newTaskBtn">+ Nueva tarea</button>
                     </div>
-                    <button type="button" class="btn-primary" id="newTaskBtn">+ Nueva tarea</button>
+
+                    <div class="topbar-global-controls">
+                        <div class="font-scale-control" id="fontScaleControl" role="group" aria-label="Tamaño de texto">
+                            <button type="button" class="font-scale-btn" data-font-scale="sm" title="Texto compacto" aria-label="Texto compacto" aria-pressed="false">A-</button>
+                            <button type="button" class="font-scale-btn is-active" data-font-scale="md" title="Texto normal" aria-label="Texto normal" aria-pressed="true">A</button>
+                            <button type="button" class="font-scale-btn" data-font-scale="lg" title="Texto grande" aria-label="Texto grande" aria-pressed="false">A+</button>
+                        </div>
+                        <button type="button" class="btn-secondary btn-sm topbar-quick-links-btn" id="quickLinksToggleBtn" title="Vista rápida de enlaces" aria-haspopup="dialog" aria-expanded="false" aria-controls="quickLinksDrawer">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                            </svg>
+                            <span>Enlaces</span>
+                        </button>
+                    </div>
                 </div>
             </header>
 
@@ -286,6 +321,20 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
 
                     <div class="links-grid-scroll">
                         <div class="links-grid" id="linksGrid"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module-view" id="view-docs" hidden>
+                <div class="docs-workspace" id="docsWorkspace">
+                    <aside class="docs-sidebar-pane" aria-label="Índice de la guía de uso">
+                        <div class="docs-sidebar-header">
+                            <input type="search" id="docsSearchInput" class="docs-search-input" placeholder="Buscar en la guía..." aria-label="Buscar en la guía">
+                        </div>
+                        <nav class="docs-toc" id="docsToc" aria-label="Secciones de la guía"></nav>
+                    </aside>
+                    <div class="docs-content-pane">
+                        <div class="docs-content" id="docsContent"></div>
                     </div>
                 </div>
             </section>
@@ -537,12 +586,78 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
         </div>
     </div>
 
+    <!-- Panel lateral derecho de Vista Rápida de Enlaces -->
+    <div class="drawer-backdrop" id="quickLinksBackdrop" hidden></div>
+    <aside class="quick-links-drawer" id="quickLinksDrawer" role="dialog" aria-modal="true" aria-labelledby="quickLinksDrawerTitle" hidden>
+        <header class="drawer-header">
+            <div class="drawer-header-title">
+                <h2 id="quickLinksDrawerTitle">Enlaces rápidos</h2>
+                <span class="active-count-badge" id="quickLinksCountBadge">0 recursos</span>
+            </div>
+            <div class="drawer-header-actions">
+                <button type="button" class="btn-primary btn-sm" id="quickLinksAddToggleBtn">+ Nuevo</button>
+                <button type="button" class="icon-btn" id="quickLinksCloseBtn" aria-label="Cerrar panel de enlaces">&times;</button>
+            </div>
+        </header>
+
+        <div class="drawer-controls">
+            <input type="search" id="quickLinksSearchInput" class="drawer-search-input" placeholder="Buscar enlace por título, URL o nota..." aria-label="Buscar enlaces rápidos">
+            <select id="quickLinksAreaFilter" class="drawer-area-select" aria-label="Filtrar enlaces por espacio">
+                <option value="">Todos los espacios</option>
+            </select>
+        </div>
+
+        <form class="drawer-link-form" id="quickLinksForm" hidden>
+            <div class="drawer-form-header">
+                <span id="quickLinksFormTitle">Nuevo enlace rápido</span>
+                <button type="button" class="drawer-form-cancel-link" id="quickLinksFormCancelBtn">Cancelar</button>
+            </div>
+            <input type="hidden" id="quickLinkFormId" value="">
+            <div class="form-field">
+                <label for="quickLinkFormTitle">Título</label>
+                <input type="text" id="quickLinkFormTitle" maxlength="255" placeholder="Ej. Panel cPanel producción" required>
+            </div>
+            <div class="form-field">
+                <label for="quickLinkFormUrl">URL</label>
+                <input type="url" id="quickLinkFormUrl" maxlength="2048" placeholder="https://..." required>
+            </div>
+            <div class="form-grid drawer-form-grid">
+                <div class="form-field">
+                    <label for="quickLinkFormTool">Herramienta</label>
+                    <select id="quickLinkFormTool">
+                        <option value="Gemini">Gemini</option>
+                        <option value="NotebookLM">NotebookLM</option>
+                        <option value="Google Drive">Google Drive</option>
+                        <option value="Google Docs/Sheets">Google Docs/Sheets</option>
+                        <option value="WordPress / Servidor">WordPress / Servidor</option>
+                        <option value="NOC / Código">NOC / Código</option>
+                        <option value="Otro">Otro</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="quickLinkFormArea">Espacio</label>
+                    <select id="quickLinkFormArea">
+                        <option value="">Sin espacio</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-field">
+                <label for="quickLinkFormNotes">Notas (opcional)</label>
+                <input type="text" id="quickLinkFormNotes" maxlength="500" placeholder="Referencia breve...">
+            </div>
+            <div class="drawer-form-actions">
+                <button type="submit" class="btn-primary btn-sm" id="quickLinkFormSubmitBtn">Guardar enlace</button>
+            </div>
+        </form>
+
+        <div class="drawer-body" id="quickLinksList"></div>
+    </aside>
+
     <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/header@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/list@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@editorjs/checklist@1"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/code@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/quote@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/table@2"></script>

@@ -128,12 +128,32 @@ function sanitizeEditorBlocks(blocks) {
                 clean.push(block);
                 break;
             }
-            case 'list':
-            case 'checklist': {
+            case 'list': {
                 if (!Array.isArray(data.items) || data.items.length === 0) {
                     continue;
                 }
                 clean.push(block);
+                break;
+            }
+            case 'checklist': {
+                if (!Array.isArray(data.items) || data.items.length === 0) {
+                    continue;
+                }
+                clean.push({
+                    ...block,
+                    type: 'list',
+                    data: {
+                        style: 'checklist',
+                        meta: {},
+                        items: data.items.map((item) => ({
+                            content: typeof item === 'string' ? item : String(item?.text ?? item?.content ?? ''),
+                            meta: {
+                                checked: Boolean(item?.checked ?? item?.meta?.checked),
+                            },
+                            items: Array.isArray(item?.items) ? item.items : [],
+                        })),
+                    },
+                });
                 break;
             }
             case 'table': {
@@ -311,7 +331,6 @@ function buildEditorTools() {
     const tools = {};
     const headerTool = window.Header;
     const listTool = window.EditorjsList || window.List;
-    const checklistTool = window.Checklist;
     const codeTool = window.CodeTool || window.Code;
     const quoteTool = window.Quote;
     const tableTool = window.Table;
@@ -321,6 +340,9 @@ function buildEditorTools() {
         tools.header = {
             class: headerTool,
             inlineToolbar: true,
+            toolbox: {
+                title: 'Encabezado',
+            },
             config: {
                 placeholder: 'Encabezado...',
                 levels: [1, 2, 3],
@@ -330,22 +352,35 @@ function buildEditorTools() {
     }
 
     if (listTool) {
+        const listTitleMap = {
+            'Unordered List': 'Lista con viñetas',
+            'Ordered List': 'Lista numerada',
+            Checklist: 'Lista de verificación',
+            List: 'Lista con viñetas',
+        };
+        const rawToolbox = listTool.toolbox;
+        const localizedToolbox = Array.isArray(rawToolbox)
+            ? rawToolbox.map((entry) => ({
+                  ...entry,
+                  title: listTitleMap[entry?.title] || entry?.title || 'Lista',
+              }))
+            : {
+                  title: 'Lista con viñetas',
+              };
+
         tools.list = {
             class: listTool,
             inlineToolbar: true,
-        };
-    }
-
-    if (checklistTool) {
-        tools.checklist = {
-            class: checklistTool,
-            inlineToolbar: true,
+            toolbox: localizedToolbox,
         };
     }
 
     if (codeTool) {
         tools.code = {
             class: codeTool,
+            toolbox: {
+                title: 'Código',
+            },
             config: {
                 placeholder: 'Pega o escribe código aquí...',
             },
@@ -356,6 +391,9 @@ function buildEditorTools() {
         tools.quote = {
             class: quoteTool,
             inlineToolbar: true,
+            toolbox: {
+                title: 'Cita',
+            },
             config: {
                 quotePlaceholder: 'Escribe una cita...',
                 captionPlaceholder: 'Autor o fuente',
@@ -367,11 +405,19 @@ function buildEditorTools() {
         tools.table = {
             class: tableTool,
             inlineToolbar: true,
+            toolbox: {
+                title: 'Tabla',
+            },
         };
     }
 
     if (delimiterTool) {
-        tools.delimiter = delimiterTool;
+        tools.delimiter = {
+            class: delimiterTool,
+            toolbox: {
+                title: 'Separador',
+            },
+        };
     }
 
     return tools;
@@ -1576,6 +1622,59 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             holder: 'editorjs',
             autofocus: false,
             placeholder: 'Escribe aquí o pulsa + para añadir bloques (títulos, listas, código, citas, tablas)...',
+            i18n: {
+                messages: {
+                    ui: {
+                        blockTunes: {
+                            toggler: {
+                                'Click to tune': 'Ajustar bloque',
+                                'or drag to move': 'o arrastra para mover',
+                            },
+                        },
+                        inlineToolbar: {
+                            converter: {
+                                'Convert to': 'Convertir a',
+                            },
+                        },
+                        toolbar: {
+                            toolbox: {
+                                Add: 'Añadir bloque',
+                            },
+                        },
+                        popover: {
+                            Filter: 'Filtrar bloques...',
+                            'Nothing found': 'Sin resultados',
+                        },
+                    },
+                    toolNames: {
+                        Text: 'Texto',
+                        Heading: 'Encabezado',
+                        'Unordered List': 'Lista con viñetas',
+                        'Ordered List': 'Lista numerada',
+                        Checklist: 'Lista de verificación',
+                        List: 'Lista',
+                        Code: 'Código',
+                        Quote: 'Cita',
+                        Table: 'Tabla',
+                        Delimiter: 'Separador',
+                        Bold: 'Negrita',
+                        Italic: 'Cursiva',
+                        Link: 'Enlace',
+                    },
+                    blockTunes: {
+                        delete: {
+                            Delete: 'Eliminar',
+                            'Click to delete': 'Confirmar eliminación',
+                        },
+                        moveUp: {
+                            'Move up': 'Subir',
+                        },
+                        moveDown: {
+                            'Move down': 'Bajar',
+                        },
+                    },
+                },
+            },
             tools: buildEditorTools(),
             data: initialData,
             onChange: () => {

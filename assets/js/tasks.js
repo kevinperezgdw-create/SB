@@ -25,11 +25,13 @@ const [
     { initNotesModule },
     { initQuickNotesModule },
     { initLinksModule },
+    { initDocsModule },
 ] = await Promise.all([
     import(versionedModule('./api.js')),
     import(versionedModule('./notes.js')),
     import(versionedModule('./quick-notes.js')),
     import(versionedModule('./links.js')),
+    import(versionedModule('./docs.js')),
 ]);
 
 const STATUSES = ['inbox', 'week', 'doing', 'waiting', 'done'];
@@ -39,6 +41,8 @@ const PRIORITY_LABELS = {
     low: 'Baja',
 };
 const SIDEBAR_STORAGE_KEY = 'sb_sidebar_collapsed';
+const FONT_SCALE_STORAGE_KEY = 'sb_font_scale';
+const VALID_FONT_SCALES = ['sm', 'md', 'lg'];
 
 const state = {
     areas: [],
@@ -56,6 +60,7 @@ const state = {
 let notesController = null;
 let quickNotesController = null;
 let linksController = null;
+let docsController = null;
 
 const dom = {
     appShell: document.getElementById('appShell'),
@@ -81,12 +86,14 @@ const dom = {
     priorityFilterGroup: document.getElementById('priorityFilterGroup'),
     newTaskBtn: document.getElementById('newTaskBtn'),
     topbarTasksActions: document.getElementById('topbarTasksActions'),
+    fontScaleControl: document.getElementById('fontScaleControl'),
     viewTitle: document.getElementById('viewTitle'),
     views: {
         tasks: document.getElementById('view-tasks'),
         notes: document.getElementById('view-notes'),
         'quick-notes': document.getElementById('view-quick-notes'),
         links: document.getElementById('view-links'),
+        docs: document.getElementById('view-docs'),
     },
     kanbanBoard: document.getElementById('kanbanBoard'),
     taskModal: document.getElementById('taskModal'),
@@ -153,7 +160,28 @@ function formatDate(dueDate) {
     return `${day}/${month}/${year}`;
 }
 
-/* Sidebar y navegación */
+/* Sidebar, escala de texto y navegación */
+function applyFontScale(scale, { persist = true } = {}) {
+    const normalized = VALID_FONT_SCALES.includes(scale) ? scale : 'md';
+    document.documentElement.dataset.fontScale = normalized;
+
+    if (persist) {
+        try {
+            window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, normalized);
+        } catch {
+            // Ignorar errores de almacenamiento
+        }
+    }
+
+    if (dom.fontScaleControl) {
+        dom.fontScaleControl.querySelectorAll('[data-font-scale]').forEach((btn) => {
+            const isActive = btn.dataset.fontScale === normalized;
+            btn.classList.toggle('is-active', isActive);
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+    }
+}
+
 function applySavedSidebarState() {
     const collapsed = window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
     dom.appShell.classList.toggle('sidebar-collapsed', collapsed);
@@ -190,12 +218,13 @@ function switchModule(moduleName) {
         notes: 'Cuadernos',
         'quick-notes': 'Notas Rápidas',
         links: 'Enlaces',
+        docs: 'Guía de uso',
     };
     dom.viewTitle.textContent = titles[moduleName] || 'Tareas';
     dom.topbarTasksActions.hidden = moduleName !== 'tasks';
     dom.activeTasksCount.hidden = moduleName !== 'tasks';
     dom.activeAreaChip.hidden =
-        moduleName === 'quick-notes' || state.filters.areaId === null;
+        moduleName === 'quick-notes' || moduleName === 'docs' || state.filters.areaId === null;
 
     if (moduleName === 'notes' && notesController) {
         notesController.onActivate();
@@ -203,6 +232,8 @@ function switchModule(moduleName) {
         quickNotesController.onActivate();
     } else if (moduleName === 'links' && linksController) {
         linksController.onActivate();
+    } else if (moduleName === 'docs' && docsController) {
+        docsController.onActivate();
     }
 
     closeMobileSidebar();
@@ -233,7 +264,7 @@ function renderAreasSidebar() {
         btn.addEventListener('click', () => {
             const clickedId = Number(area.id);
             state.filters.areaId = state.filters.areaId === clickedId ? null : clickedId;
-            if (state.activeModule === 'quick-notes') {
+            if (state.activeModule === 'quick-notes' || state.activeModule === 'docs') {
                 switchModule('notes');
             }
             updateAreaFilterUI();
@@ -415,7 +446,7 @@ function updateAreaFilterUI() {
         btn.classList.toggle('is-active', Number(btn.dataset.areaId) === selectedId);
     });
 
-    if (selectedId === null || state.activeModule === 'quick-notes') {
+    if (selectedId === null || state.activeModule === 'quick-notes' || state.activeModule === 'docs') {
         dom.activeAreaChip.hidden = true;
         dom.activeAreaChip.innerHTML = '';
         return;
@@ -714,6 +745,18 @@ async function loadTasks() {
 
 async function init() {
     applySavedSidebarState();
+    let savedScale = 'md';
+    try {
+        savedScale = window.localStorage.getItem(FONT_SCALE_STORAGE_KEY) || 'md';
+    } catch {
+        savedScale = 'md';
+    }
+    applyFontScale(savedScale, { persist: false });
+    if (dom.fontScaleControl) {
+        dom.fontScaleControl.querySelectorAll('[data-font-scale]').forEach((btn) => {
+            btn.addEventListener('click', () => applyFontScale(btn.dataset.fontScale));
+        });
+    }
     bindKanbanDropZones();
 
     notesController = initNotesModule({
@@ -737,6 +780,8 @@ async function init() {
         getAreaFilter: () => state.filters.areaId,
         showToast,
     });
+
+    docsController = initDocsModule();
 
     dom.sidebarToggleBtn.addEventListener('click', toggleSidebar);
     dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);

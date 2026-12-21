@@ -63,14 +63,14 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                     </button>
                 </nav>
 
-                <section class="sidebar-section sidebar-section--scroll" aria-label="Filtros por Área">
+                <section class="sidebar-section sidebar-section--scroll" aria-label="Filtros por Espacio">
                     <div class="sidebar-label-row">
-                        <span class="sidebar-label">Áreas</span>
-                        <button type="button" class="sidebar-add-btn" id="newAreaBtn" title="Nueva área" aria-label="Nueva área">+</button>
+                        <span class="sidebar-label">Espacios</span>
+                        <button type="button" class="sidebar-add-btn" id="newAreaBtn" title="Nuevo espacio" aria-label="Nuevo espacio">+</button>
                     </div>
                     <button type="button" class="area-filter-btn is-active" id="allAreasBtn">
                         <span class="area-dot" style="background-color: #6366f1;"></span>
-                        <span class="area-name">Todas las áreas</span>
+                        <span class="area-name">Todos los espacios</span>
                     </button>
                     <div id="areaFilters"></div>
                 </section>
@@ -190,7 +190,7 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                             <div class="placeholder-card">
                                 <span class="placeholder-tag">Cuadernos · Editor por bloques</span>
                                 <h2>Selecciona o crea una página</h2>
-                                <p>Organiza documentación en cuadernos por área con bloques de texto, listas, checklists, código, citas y tablas estilo Notion.</p>
+                                <p>Organiza documentación en cuadernos por espacio con bloques de texto, listas, checklists, código, citas y tablas estilo Notion.</p>
                                 <button type="button" class="btn-primary" id="emptyNewNoteBtn">+ Crear primera página</button>
                             </div>
                         </div>
@@ -200,14 +200,14 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                                 <input type="text" id="noteTitleInput" class="note-title-input" maxlength="255" placeholder="Título de la página..." aria-label="Título de la página">
                                 <div class="note-editor-controls">
                                     <div class="note-location-wrap" id="noteLocationWrap">
-                                        <button type="button" class="note-breadcrumb-btn" id="noteBreadcrumbBtn" title="Cambiar área o cuaderno" aria-haspopup="dialog" aria-expanded="false" aria-controls="noteMovePopover">
+                                        <button type="button" class="note-breadcrumb-btn" id="noteBreadcrumbBtn" title="Cambiar espacio o cuaderno" aria-haspopup="dialog" aria-expanded="false" aria-controls="noteMovePopover">
                                             <span id="noteBreadcrumbContent" class="note-breadcrumb-content">Sin cuaderno</span>
                                         </button>
                                         <button type="button" class="btn-secondary btn-sm note-move-trigger" id="noteMoveBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="noteMovePopover">Mover</button>
 
                                         <div class="move-popover" id="noteMovePopover" role="dialog" aria-label="Mover página" hidden>
                                             <div class="move-popover-header">
-                                                <input type="search" id="noteMoveSearchInput" class="move-popover-search" placeholder="Buscar área o cuaderno..." aria-label="Buscar área o cuaderno">
+                                                <input type="search" id="noteMoveSearchInput" class="move-popover-search" placeholder="Buscar espacio o cuaderno..." aria-label="Buscar espacio o cuaderno">
                                             </div>
                                             <div class="move-popover-list" id="noteMoveList"></div>
                                         </div>
@@ -309,9 +309,9 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
 
                 <div class="form-grid">
                     <div class="form-field">
-                        <label for="taskArea">Área</label>
+                        <label for="taskArea">Espacio</label>
                         <select id="taskArea" name="area_id">
-                            <option value="">Sin área</option>
+                            <option value="">Sin espacio</option>
                         </select>
                     </div>
                     <div class="form-field">
@@ -391,9 +391,9 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                         </select>
                     </div>
                     <div class="form-field">
-                        <label for="linkArea">Área</label>
+                        <label for="linkArea">Espacio</label>
                         <select id="linkArea" name="area_id">
-                            <option value="">Sin área</option>
+                            <option value="">Sin espacio</option>
                         </select>
                     </div>
                 </div>
@@ -414,18 +414,18 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
         </div>
     </div>
 
-    <!-- Modal de Área -->
+    <!-- Modal de Espacio -->
     <div class="modal-backdrop" id="areaModal" role="dialog" aria-modal="true" aria-labelledby="areaModalTitle" hidden>
         <div class="modal-card modal-card--sm">
             <header class="modal-header">
-                <h2 id="areaModalTitle">Nueva área</h2>
+                <h2 id="areaModalTitle">Crear espacio</h2>
                 <button type="button" class="icon-btn" id="areaModalCloseBtn" aria-label="Cerrar modal">&times;</button>
             </header>
             <form class="modal-form" id="areaForm">
                 <input type="hidden" id="areaId" value="">
 
                 <div class="form-field">
-                    <label for="areaName">Nombre del área</label>
+                    <label for="areaName">Nombre del espacio</label>
                     <input type="text" id="areaName" name="name" maxlength="100" placeholder="Ej. Proyectos Personales" required>
                 </div>
 
@@ -450,6 +450,7 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                 </div>
 
                 <footer class="modal-footer">
+                    <button type="button" class="btn-danger" id="areaDeleteBtn" hidden>Eliminar</button>
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="areaCancelBtn">Cancelar</button>
                         <button type="submit" class="btn-primary">Guardar</button>
@@ -475,9 +476,9 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                 </div>
 
                 <div class="form-field">
-                    <label for="notebookArea">Área</label>
+                    <label for="notebookArea">Espacio</label>
                     <select id="notebookArea" name="area_id">
-                        <option value="">Sin área</option>
+                        <option value="">Sin espacio</option>
                     </select>
                 </div>
 
@@ -513,9 +514,9 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                 </div>
 
                 <div class="form-field">
-                    <label for="assignQuickNoteArea">Área destino</label>
+                    <label for="assignQuickNoteArea">Espacio destino</label>
                     <select id="assignQuickNoteArea">
-                        <option value="">Sin área</option>
+                        <option value="">Sin espacio</option>
                     </select>
                 </div>
 

@@ -78,7 +78,7 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
 
     function populateAreaSelect() {
         const previousValue = dom.areaSelect.value;
-        dom.areaSelect.innerHTML = '<option value="">Sin área</option>';
+        dom.areaSelect.innerHTML = '<option value="">Sin espacio</option>';
 
         getAreas().forEach((area) => {
             const option = document.createElement('option');

@@ -53,6 +53,13 @@ export function updateArea(id, areaData) {
     });
 }
 
+export function deleteArea(id) {
+    const url = `${AREAS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'DELETE',
+    });
+}
+
 export function fetchTasks({ areaId = null, status = null, priority = null } = {}) {
     const params = new URLSearchParams();
     if (areaId !== null && areaId !== '') {

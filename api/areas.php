@@ -55,7 +55,7 @@ function resolveAreaId(array $body): int
     if ($id === null) {
         sendJson(400, [
             'status' => 'error',
-            'message' => 'Se requiere un id de área válido.',
+            'message' => 'Se requiere un id de espacio válido.',
         ]);
     }
 
@@ -68,7 +68,7 @@ function validateAreaName(mixed $raw): string
     if ($name === '' || mb_strlen($name) > 100) {
         sendJson(400, [
             'status' => 'error',
-            'message' => 'El nombre del área es obligatorio y no puede superar los 100 caracteres.',
+            'message' => 'El nombre del espacio es obligatorio y no puede superar los 100 caracteres.',
         ]);
     }
 
@@ -224,7 +224,7 @@ try {
         if ($existing === null) {
             sendJson(404, [
                 'status' => 'error',
-                'message' => 'Área no encontrada.',
+                'message' => 'Espacio no encontrado.',
             ]);
         }
 
@@ -252,11 +252,44 @@ try {
         ]);
     }
 
+    if ($method === 'DELETE') {
+        $body = readJsonBody();
+        $id = resolveAreaId($body);
+
+        $existing = fetchAreaById($pdo, $id);
+        if ($existing === null) {
+            sendJson(404, [
+                'status' => 'error',
+                'message' => 'Espacio no encontrado.',
+            ]);
+        }
+
+        $pdo->beginTransaction();
+
+        foreach (['tasks', 'notebooks', 'notes', 'links'] as $table) {
+            $stmt = $pdo->prepare("UPDATE {$table} SET area_id = NULL WHERE area_id = :id");
+            $stmt->execute([':id' => $id]);
+        }
+
+        $stmt = $pdo->prepare('DELETE FROM areas WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+
+        $pdo->commit();
+
+        sendJson(200, [
+            'status' => 'ok',
+            'data' => ['id' => $id],
+        ]);
+    }
+
     sendJson(405, [
         'status' => 'error',
         'message' => 'Method not allowed',
     ]);
 } catch (Throwable $e) {
+    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     error_log(sprintf(
         '[SecondBrain API %s] %s in %s:%d',
         basename(__FILE__),

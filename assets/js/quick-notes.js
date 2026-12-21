@@ -70,7 +70,7 @@ export function initQuickNotesModule({ getAreas, showToast, onAssignedToNotes })
 
     function populateAssignAreas() {
         const prev = dom.assignAreaSelect.value;
-        dom.assignAreaSelect.innerHTML = '<option value="">Sin área</option>';
+        dom.assignAreaSelect.innerHTML = '<option value="">Sin espacio</option>';
 
         getAreas().forEach((area) => {
             const opt = document.createElement('option');

@@ -16,6 +16,7 @@ const [
         fetchAreas,
         createArea,
         updateArea,
+        deleteArea,
         fetchTasks,
         createTask,
         updateTask,
@@ -73,6 +74,7 @@ const dom = {
     areaColorSwatches: document.getElementById('areaColorSwatches'),
     areaColorInput: document.getElementById('areaColorInput'),
     areaColorHex: document.getElementById('areaColorHex'),
+    areaDeleteBtn: document.getElementById('areaDeleteBtn'),
     areaCancelBtn: document.getElementById('areaCancelBtn'),
     activeAreaChip: document.getElementById('activeAreaChip'),
     activeTasksCount: document.getElementById('activeTasksCount'),
@@ -248,8 +250,8 @@ function renderAreasSidebar() {
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'area-edit-btn';
-        editBtn.title = `Editar área ${area.name}`;
-        editBtn.setAttribute('aria-label', `Editar área ${area.name}`);
+        editBtn.title = `Editar espacio ${area.name}`;
+        editBtn.setAttribute('aria-label', `Editar espacio ${area.name}`);
         editBtn.innerHTML = `
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M12 20h9"></path>
@@ -284,9 +286,10 @@ function setAreaColorValue(color) {
 
 function openCreateAreaModal() {
     state.editingAreaId = null;
-    dom.areaModalTitle.textContent = 'Nueva área';
+    dom.areaModalTitle.textContent = 'Crear espacio';
     dom.areaForm.reset();
     dom.areaIdInput.value = '';
+    dom.areaDeleteBtn.hidden = true;
     setAreaColorValue('#6366f1');
     dom.areaModal.hidden = false;
     dom.areaNameInput.focus();
@@ -294,9 +297,10 @@ function openCreateAreaModal() {
 
 function openEditAreaModal(area) {
     state.editingAreaId = Number(area.id);
-    dom.areaModalTitle.textContent = 'Editar área';
+    dom.areaModalTitle.textContent = 'Editar espacio';
     dom.areaIdInput.value = String(area.id);
     dom.areaNameInput.value = area.name || '';
+    dom.areaDeleteBtn.hidden = false;
     setAreaColorValue(area.color || '#6366f1');
     dom.areaModal.hidden = false;
     dom.areaNameInput.focus();
@@ -320,7 +324,38 @@ async function refreshAreasEverywhere() {
         linksController.onAreasLoaded(state.areas);
         await linksController.onAreaFilterChange(state.filters.areaId);
     }
+    if (quickNotesController) {
+        quickNotesController.onAreasLoaded(state.areas);
+    }
     await loadTasks();
+}
+
+async function handleDeleteArea() {
+    if (!state.editingAreaId) {
+        return;
+    }
+
+    const deletedId = Number(state.editingAreaId);
+    const area = state.areas.find((item) => Number(item.id) === deletedId);
+    const label = area?.name ? `"${area.name}"` : 'este espacio';
+    const confirmed = window.confirm(
+        `¿Eliminar el espacio ${label}?\n\nSus cuadernos, páginas, tareas y enlaces no se borrarán; quedarán conservados en "Sin espacio".`
+    );
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        await deleteArea(deletedId);
+        if (state.filters.areaId === deletedId) {
+            state.filters.areaId = null;
+        }
+        closeAreaModal();
+        showToast('Espacio eliminado');
+        await refreshAreasEverywhere();
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
 }
 
 async function handleAreaFormSubmit(event) {
@@ -330,7 +365,7 @@ async function handleAreaFormSubmit(event) {
     const color = dom.areaColorHex.value.trim().toLowerCase();
 
     if (!name) {
-        showToast('El nombre del área es obligatorio.', 'error');
+        showToast('El nombre del espacio es obligatorio.', 'error');
         dom.areaNameInput.focus();
         return;
     }
@@ -344,10 +379,10 @@ async function handleAreaFormSubmit(event) {
     try {
         if (state.editingAreaId) {
             await updateArea(state.editingAreaId, { name, color });
-            showToast('Área actualizada');
+            showToast('Espacio actualizado');
         } else {
             await createArea({ name, color });
-            showToast('Área creada');
+            showToast('Espacio creado');
         }
         closeAreaModal();
         await refreshAreasEverywhere();
@@ -358,7 +393,7 @@ async function handleAreaFormSubmit(event) {
 
 function populateAreaSelect() {
     const previousValue = dom.taskAreaSelect.value;
-    dom.taskAreaSelect.innerHTML = '<option value="">Sin área</option>';
+    dom.taskAreaSelect.innerHTML = '<option value="">Sin espacio</option>';
 
     state.areas.forEach((area) => {
         const option = document.createElement('option');
@@ -397,7 +432,7 @@ function updateAreaFilterUI() {
     dom.activeAreaChip.innerHTML = `
         <span class="area-dot" style="background-color: ${safeColor};"></span>
         <span>${escapeHtml(area.name)}</span>
-        <button type="button" aria-label="Quitar filtro de área">&times;</button>
+        <button type="button" aria-label="Quitar filtro de espacio">&times;</button>
     `;
 
     dom.activeAreaChip.querySelector('button').addEventListener('click', () => {
@@ -753,6 +788,7 @@ async function init() {
 
     dom.newAreaBtn.addEventListener('click', openCreateAreaModal);
     dom.areaForm.addEventListener('submit', handleAreaFormSubmit);
+    dom.areaDeleteBtn.addEventListener('click', handleDeleteArea);
     dom.areaCancelBtn.addEventListener('click', closeAreaModal);
     dom.areaModalCloseBtn.addEventListener('click', closeAreaModal);
 
@@ -802,7 +838,7 @@ async function init() {
             linksController.onAreasLoaded(state.areas);
         }
     } catch (error) {
-        showToast(`Error cargando áreas: ${error.message}`, 'error');
+        showToast(`Error cargando espacios: ${error.message}`, 'error');
     }
 
     await Promise.all([

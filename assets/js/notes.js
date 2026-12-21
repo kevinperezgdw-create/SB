@@ -482,9 +482,30 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         });
     }
 
+    function syncActiveNoteArea() {
+        if (!state.activeNote) {
+            return;
+        }
+        const areaId = state.activeNote.area_id ? Number(state.activeNote.area_id) : null;
+        if (areaId === null) {
+            state.activeNote.area_name = null;
+            state.activeNote.area_color = null;
+            return;
+        }
+        const matchedArea = getAreas().find((a) => Number(a.id) === areaId);
+        if (!matchedArea) {
+            state.activeNote.area_id = null;
+            state.activeNote.area_name = null;
+            state.activeNote.area_color = null;
+        } else {
+            state.activeNote.area_name = matchedArea.name;
+            state.activeNote.area_color = matchedArea.color;
+        }
+    }
+
     function populateAreasSelect() {
         const currentNotebookArea = dom.notebookAreaSelect.value;
-        dom.notebookAreaSelect.innerHTML = '<option value="">Sin área</option>';
+        dom.notebookAreaSelect.innerHTML = '<option value="">Sin espacio</option>';
 
         getAreas().forEach((area) => {
             const opt = document.createElement('option');
@@ -498,6 +519,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         }
 
         if (state.activeNote) {
+            syncActiveNoteArea();
             renderBreadcrumb();
         }
         if (!dom.movePopover.hidden) {
@@ -523,7 +545,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
 
         const areaPart = areaName
             ? `<span class="crumb-area"><span class="area-dot" style="background-color: ${areaColor};"></span><span>${escapeHtml(areaName)}</span></span>`
-            : `<span class="crumb-area crumb-muted"><span class="area-dot" style="background-color: #64748b;"></span><span>Sin área</span></span>`;
+            : `<span class="crumb-area crumb-muted"><span class="area-dot" style="background-color: #64748b;"></span><span>Sin espacio</span></span>`;
 
         const nbPart = nbTitle
             ? `<span class="crumb-notebook">${escapeHtml(nbTitle)}</span>`
@@ -672,7 +694,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         });
 
         if (unassignedNotebooks.length > 0) {
-            const sinAreaMatches = !needle || 'sin área'.includes(needle) || 'sin area'.includes(needle);
+            const sinAreaMatches = !needle || 'sin espacio'.includes(needle);
             const matchedUnassigned = sinAreaMatches
                 ? unassignedNotebooks
                 : unassignedNotebooks.filter((nb) => String(nb.title || '').toLowerCase().includes(needle));
@@ -683,7 +705,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 groupEl.className = 'move-group';
                 const header = document.createElement('div');
                 header.className = 'move-group-header';
-                header.innerHTML = '<span class="area-dot" style="background-color: #64748b;"></span><span>Sin área</span>';
+                header.innerHTML = '<span class="area-dot" style="background-color: #64748b;"></span><span>Sin espacio</span>';
                 groupEl.appendChild(header);
 
                 matchedUnassigned.forEach((nb) => {
@@ -720,7 +742,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             if (looseGroupMatches) {
                 looseSection.appendChild(
                     createMoveOptionButton({
-                        label: 'Dejar sin cuaderno (sin área)',
+                        label: 'Dejar sin cuaderno (sin espacio)',
                         isCurrent: currentNotebookId === null && currentAreaId === null,
                         colorDot: '#64748b',
                         onClick: () => moveActiveNoteTo({ areaId: null, notebookId: null }),
@@ -733,7 +755,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 const aId = Number(area.id);
                 looseSection.appendChild(
                     createMoveOptionButton({
-                        label: `Solo en área: ${area.name}`,
+                        label: `Solo en espacio: ${area.name}`,
                         isCurrent: currentNotebookId === null && currentAreaId === aId,
                         colorDot: area.color,
                         onClick: () => moveActiveNoteTo({ areaId: aId, notebookId: null }),
@@ -751,7 +773,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
         if (!hasResults) {
             const empty = document.createElement('div');
             empty.className = 'move-empty';
-            empty.textContent = 'Sin áreas ni cuadernos coincidentes.';
+            empty.textContent = 'Sin espacios ni cuadernos coincidentes.';
             list.appendChild(empty);
         }
     }
@@ -1385,7 +1407,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                     areaHeader.className = 'tree-area-header';
                     areaHeader.innerHTML = `
                         <span class="area-dot" style="background-color: #64748b;"></span>
-                        <span class="tree-area-name">Sin área</span>
+                        <span class="tree-area-name">Sin espacio</span>
                     `;
                     areaGroupEl.appendChild(areaHeader);
 
@@ -1462,6 +1484,7 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
             }
 
             if (state.activeNote) {
+                syncActiveNoteArea();
                 renderBreadcrumb();
             }
             if (!dom.movePopover.hidden) {

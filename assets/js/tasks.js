@@ -27,6 +27,7 @@ const [
     { initLinksModule },
     { initVaultModule },
     { initDocsModule },
+    { initDashboardModule },
 ] = await Promise.all([
     import(versionedModule('./api.js')),
     import(versionedModule('./notes.js')),
@@ -34,6 +35,7 @@ const [
     import(versionedModule('./links.js')),
     import(versionedModule('./vault.js')),
     import(versionedModule('./docs.js')),
+    import(versionedModule('./dashboard.js')),
 ]);
 
 const STATUSES = ['inbox', 'week', 'doing', 'waiting', 'done'];
@@ -49,7 +51,7 @@ const VALID_FONT_SCALES = ['sm', 'md', 'lg'];
 const state = {
     areas: [],
     tasks: [],
-    activeModule: 'tasks',
+    activeModule: 'dashboard',
     filters: {
         areaId: null,
         priority: '',
@@ -64,6 +66,7 @@ let quickNotesController = null;
 let linksController = null;
 let vaultController = null;
 let docsController = null;
+let dashboardController = null;
 
 const dom = {
     appShell: document.getElementById('appShell'),
@@ -92,6 +95,7 @@ const dom = {
     fontScaleControl: document.getElementById('fontScaleControl'),
     viewTitle: document.getElementById('viewTitle'),
     views: {
+        dashboard: document.getElementById('view-dashboard'),
         tasks: document.getElementById('view-tasks'),
         notes: document.getElementById('view-notes'),
         'quick-notes': document.getElementById('view-quick-notes'),
@@ -218,6 +222,7 @@ function switchModule(moduleName) {
     });
 
     const titles = {
+        dashboard: 'Dashboard',
         tasks: 'Tareas',
         notes: 'Cuadernos',
         'quick-notes': 'Notas Rápidas',
@@ -225,13 +230,15 @@ function switchModule(moduleName) {
         vault: 'Bóveda',
         docs: 'Guía de uso',
     };
-    dom.viewTitle.textContent = titles[moduleName] || 'Tareas';
+    dom.viewTitle.textContent = titles[moduleName] || 'Dashboard';
     dom.topbarTasksActions.hidden = moduleName !== 'tasks';
     dom.activeTasksCount.hidden = moduleName !== 'tasks';
     dom.activeAreaChip.hidden =
         moduleName === 'quick-notes' || moduleName === 'docs' || state.filters.areaId === null;
 
-    if (moduleName === 'notes' && notesController) {
+    if (moduleName === 'dashboard' && dashboardController) {
+        dashboardController.onActivate();
+    } else if (moduleName === 'notes' && notesController) {
         notesController.onActivate();
     } else if (moduleName === 'quick-notes' && quickNotesController) {
         quickNotesController.onActivate();
@@ -284,6 +291,9 @@ function renderAreasSidebar() {
             }
             if (vaultController) {
                 vaultController.onAreaFilterChange(state.filters.areaId);
+            }
+            if (dashboardController && state.activeModule === 'dashboard') {
+                dashboardController.onAreaFilterChange();
             }
             closeMobileSidebar();
         });
@@ -372,6 +382,12 @@ async function refreshAreasEverywhere() {
         vaultController.onAreasLoaded(state.areas);
     }
     await loadTasks();
+    if (dashboardController) {
+        dashboardController.onAreasLoaded();
+        if (state.activeModule === 'dashboard') {
+            await dashboardController.refresh();
+        }
+    }
 }
 
 async function handleDeleteArea() {
@@ -491,6 +507,9 @@ function updateAreaFilterUI() {
         }
         if (vaultController) {
             vaultController.onAreaFilterChange(null);
+        }
+        if (dashboardController && state.activeModule === 'dashboard') {
+            dashboardController.onAreaFilterChange();
         }
     });
 }
@@ -721,6 +740,9 @@ async function handleTaskFormSubmit(event) {
         }
         closeTaskModal();
         await loadTasks();
+        if (dashboardController && state.activeModule === 'dashboard') {
+            await dashboardController.refresh();
+        }
     } catch (error) {
         showToast(error.message, 'error');
     }
@@ -741,6 +763,9 @@ async function handleDeleteTask() {
         closeTaskModal();
         showToast('Tarea eliminada');
         await loadTasks();
+        if (dashboardController && state.activeModule === 'dashboard') {
+            await dashboardController.refresh();
+        }
     } catch (error) {
         showToast(error.message, 'error');
     }
@@ -805,6 +830,36 @@ async function init() {
 
     docsController = initDocsModule();
 
+    dashboardController = initDashboardModule({
+        getAreas: () => state.areas,
+        getAreaFilter: () => state.filters.areaId,
+        onNavigateModule: (mod) => switchModule(mod),
+        onOpenPage: async (noteId) => {
+            switchModule('notes');
+            if (notesController) {
+                await notesController.openNoteDirect(noteId);
+            }
+        },
+        onQuickAction: (action) => {
+            if (action === 'task') {
+                openCreateTaskModal('inbox');
+            } else if (action === 'quick-note') {
+                switchModule('quick-notes');
+            } else if (action === 'notebook') {
+                switchModule('notes');
+                if (notesController) {
+                    notesController.openCreateNotebook();
+                }
+            } else if (action === 'link') {
+                switchModule('links');
+                if (linksController) {
+                    linksController.openCreateModal();
+                }
+            }
+        },
+        showToast,
+    });
+
     dom.sidebarToggleBtn.addEventListener('click', toggleSidebar);
     dom.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
 
@@ -824,6 +879,9 @@ async function init() {
         }
         if (vaultController) {
             vaultController.onAreaFilterChange(null);
+        }
+        if (dashboardController && state.activeModule === 'dashboard') {
+            dashboardController.onAreaFilterChange();
         }
         closeMobileSidebar();
     });
@@ -910,11 +968,15 @@ async function init() {
         if (vaultController) {
             vaultController.onAreasLoaded(state.areas);
         }
+        if (dashboardController) {
+            dashboardController.onAreasLoaded();
+        }
     } catch (error) {
         showToast(`Error cargando espacios: ${error.message}`, 'error');
     }
 
     await Promise.all([
+        dashboardController ? dashboardController.onActivate() : Promise.resolve(),
         loadTasks(),
         quickNotesController ? quickNotesController.refreshCount() : Promise.resolve(),
     ]);

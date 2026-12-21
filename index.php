@@ -43,7 +43,16 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
 
                 <nav class="sidebar-section" aria-label="Módulos">
                     <span class="sidebar-label">Módulos</span>
-                    <button type="button" class="nav-item is-active" data-module="tasks">
+                    <button type="button" class="nav-item is-active" data-module="dashboard">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                        </svg>
+                        <span>Dashboard</span>
+                    </button>
+                    <button type="button" class="nav-item" data-module="tasks">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <rect x="3" y="4" width="18" height="16" rx="2"></rect>
                             <path d="M9 4v16M15 4v16"></path>
@@ -120,13 +129,13 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                             <path d="M9 3v18"></path>
                         </svg>
                     </button>
-                    <h1 class="view-title" id="viewTitle">Tareas</h1>
-                    <span class="active-count-badge" id="activeTasksCount">0 tareas activas</span>
+                    <h1 class="view-title" id="viewTitle">Dashboard</h1>
+                    <span class="active-count-badge" id="activeTasksCount" hidden>0 tareas activas</span>
                     <div class="area-active-chip" id="activeAreaChip" hidden></div>
                 </div>
 
                 <div class="topbar-right">
-                    <div class="topbar-actions" id="topbarTasksActions">
+                    <div class="topbar-actions" id="topbarTasksActions" hidden>
                         <div class="priority-filter-group" id="priorityFilterGroup" role="group" aria-label="Filtrar por prioridad">
                             <button type="button" class="filter-pill is-active" data-priority="">Todas</button>
                             <button type="button" class="filter-pill" data-priority="high">Alta</button>
@@ -153,7 +162,113 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                 </div>
             </header>
 
-            <main class="module-view" id="view-tasks">
+            <section class="module-view" id="view-dashboard">
+                <div class="dashboard-workspace" id="dashboardWorkspace">
+                    <div class="dashboard-scroll">
+                        <div class="dashboard-container">
+                            <div class="dashboard-header">
+                                <div class="dashboard-header-info">
+                                    <span class="dashboard-eyebrow">Resumen ejecutivo</span>
+                                    <p class="dashboard-scope" id="dashScopeLabel">Vista global · Todos los espacios</p>
+                                </div>
+                                <div class="dashboard-quick-actions" aria-label="Acciones rápidas">
+                                    <button type="button" class="btn-primary btn-sm" id="dashQuickTaskBtn">+ Tarea</button>
+                                    <button type="button" class="btn-secondary btn-sm" id="dashQuickNoteBtn">+ Nota rápida</button>
+                                    <button type="button" class="btn-secondary btn-sm" id="dashQuickNotebookBtn">+ Cuaderno</button>
+                                    <button type="button" class="btn-secondary btn-sm" id="dashQuickLinkBtn">+ Enlace</button>
+                                    <button type="button" class="btn-secondary btn-sm" id="dashRefreshBtn">Actualizar</button>
+                                </div>
+                            </div>
+
+                            <div class="dashboard-kpi-grid" id="dashKpiGrid">
+                                <button type="button" class="dashboard-kpi-card" data-dash-nav="tasks">
+                                    <span class="kpi-label">Tareas</span>
+                                    <strong class="kpi-value" id="dashKpiTasksTotal">0</strong>
+                                    <span class="kpi-meta" id="dashKpiTasksMeta">0% completadas · 0 activas</span>
+                                </button>
+                                <button type="button" class="dashboard-kpi-card" data-dash-nav="notes">
+                                    <span class="kpi-label">Cuadernos</span>
+                                    <strong class="kpi-value" id="dashKpiNotebooksTotal">0</strong>
+                                    <span class="kpi-meta" id="dashKpiNotebooksMeta">0 páginas</span>
+                                </button>
+                                <button type="button" class="dashboard-kpi-card" data-dash-nav="quick-notes">
+                                    <span class="kpi-label">Notas Rápidas</span>
+                                    <strong class="kpi-value" id="dashKpiQuickTotal">0</strong>
+                                    <span class="kpi-meta" id="dashKpiQuickMeta">Sin clasificar</span>
+                                </button>
+                                <button type="button" class="dashboard-kpi-card" data-dash-nav="links">
+                                    <span class="kpi-label">Enlaces</span>
+                                    <strong class="kpi-value" id="dashKpiLinksTotal">0</strong>
+                                    <span class="kpi-meta" id="dashKpiLinksMeta">Recursos guardados</span>
+                                </button>
+                                <button type="button" class="dashboard-kpi-card" data-dash-nav="vault">
+                                    <span class="kpi-label">Bóveda</span>
+                                    <strong class="kpi-value" id="dashKpiVaultTotal">0</strong>
+                                    <span class="kpi-meta" id="dashKpiVaultMeta">Sin configurar</span>
+                                </button>
+                            </div>
+
+                            <div class="dashboard-charts-grid">
+                                <article class="dashboard-card">
+                                    <header class="dashboard-card-header">
+                                        <h2>Tareas por estado</h2>
+                                        <span class="dashboard-card-sub" id="dashTasksChartSub">Distribución actual</span>
+                                    </header>
+                                    <div class="dashboard-chart-wrap">
+                                        <canvas id="dashTasksChart"></canvas>
+                                        <div class="dashboard-chart-empty" id="dashTasksChartEmpty" hidden>No hay tareas en esta vista.</div>
+                                    </div>
+                                </article>
+
+                                <article class="dashboard-card">
+                                    <header class="dashboard-card-header">
+                                        <h2>Cuadernos por Espacio</h2>
+                                        <span class="dashboard-card-sub" id="dashNotebooksChartSub">Páginas en tooltip</span>
+                                    </header>
+                                    <div class="dashboard-chart-wrap">
+                                        <canvas id="dashNotebooksChart"></canvas>
+                                        <div class="dashboard-chart-empty" id="dashNotebooksChartEmpty" hidden>No hay cuadernos ni páginas en esta vista.</div>
+                                    </div>
+                                </article>
+                            </div>
+
+                            <article class="dashboard-card dashboard-health-card">
+                                <header class="dashboard-card-header">
+                                    <div>
+                                        <h2>Salud del Segundo Cerebro</h2>
+                                        <span class="dashboard-card-sub" id="dashHealthSub">Índice de organización de tus registros</span>
+                                    </div>
+                                    <strong class="dashboard-org-score" id="dashOrgScore">100%</strong>
+                                </header>
+                                <div class="dashboard-health-track">
+                                    <div class="dashboard-health-bar" id="dashOrgBar" style="width: 100%;"></div>
+                                </div>
+                                <div class="dashboard-health-list" id="dashHealthList"></div>
+                            </article>
+
+                            <div class="dashboard-lists-grid">
+                                <article class="dashboard-card">
+                                    <header class="dashboard-card-header">
+                                        <h2>Últimas páginas editadas</h2>
+                                        <button type="button" class="dashboard-card-link" data-dash-nav="notes">Ver cuadernos</button>
+                                    </header>
+                                    <div class="dashboard-pages-list" id="dashRecentPagesList"></div>
+                                </article>
+
+                                <article class="dashboard-card">
+                                    <header class="dashboard-card-header">
+                                        <h2>Páginas fijadas ★</h2>
+                                        <button type="button" class="dashboard-card-link" data-dash-nav="notes">Ver cuadernos</button>
+                                    </header>
+                                    <div class="dashboard-pages-list" id="dashPinnedPagesList"></div>
+                                </article>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <main class="module-view" id="view-tasks" hidden>
                 <div class="kanban-board" id="kanbanBoard">
                     <section class="kanban-column" data-status="inbox">
                         <header class="kanban-column-header">
@@ -834,6 +949,7 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/quote@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/table@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@editorjs/delimiter@1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
     <script>window.__SB_ASSET_V = <?= json_encode($jsVersion, JSON_UNESCAPED_SLASHES) ?>;</script>
     <script type="module" src="assets/js/tasks.js?v=<?= $jsVersion ?>"></script>
 </body>

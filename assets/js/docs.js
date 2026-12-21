@@ -17,6 +17,32 @@ const [{ escapeHtml }] = await Promise.all([
 
 const DOCS_SECTIONS = [
     {
+        id: 'dashboard',
+        badge: 'Inicio',
+        title: 'Dashboard inicial',
+        summary: 'Vista ejecutiva principal al abrir Second Brain con métricas en tiempo real, gráficos interactivos y accesos rápidos.',
+        keywords: 'dashboard inicio kpi graficos chartjs salud organizacion indice recientes fijadas acciones rapidas',
+        items: [
+            {
+                label: 'KPIs clicables',
+                text: 'Las cinco tarjetas superiores resumen Tareas (% completadas), Cuadernos (y páginas), Notas Rápidas, Enlaces y Bóveda. Haz clic en cualquiera para ir directamente a ese módulo.',
+            },
+            {
+                label: 'Gráficos interactivos',
+                text: 'Visualiza la distribución de Tareas por estado (gráfico de dona) y los Cuadernos por Espacio (barras horizontales con los colores de cada Espacio y conteo de páginas en el tooltip).',
+            },
+            {
+                label: 'Salud del Segundo Cerebro',
+                text: 'El Índice de organización (0–100%) mide qué porcentaje de tus registros está clasificado. Debajo muestra una lista clicable de pendientes: notas rápidas, páginas sueltas, elementos sin espacio y tareas de prioridad Alta.',
+            },
+            {
+                label: 'Acceso directo a páginas y filtrado por Espacio',
+                text: 'Los bloques "Últimas páginas editadas" y "Páginas fijadas ★" abren la página directamente en Editor.js. Al elegir un Espacio en el menú lateral, todas las métricas y gráficos se recalculan al instante para ese Espacio.',
+            },
+        ],
+        tip: 'Usa la barra superior de acciones rápidas (+ Tarea, + Nota rápida, + Cuaderno, + Enlace) para capturar o crear sin pasar antes por otro menú.',
+    },
+    {
         id: 'espacios',
         badge: 'Organización',
         title: 'Espacios',
@@ -193,6 +219,16 @@ const DOCS_SECTIONS = [
 ];
 
 const DOCS_CHANGELOG = [
+    {
+        version: 'Dashboard',
+        date: 'Diciembre 2026',
+        title: 'Dashboard inicial con KPIs, Índice de organización y gráficos Chart.js',
+        highlights: [
+            'Nuevo endpoint agregado api/dashboard.php (protegido con sesión y compatible con filtro ?area_id=...) sin cambios en el esquema SQL ni exposición de secretos de la Bóveda.',
+            'Establecido Dashboard como vista inicial por defecto con 5 KPIs clicables, dona de Tareas por estado y barras horizontales de Cuadernos por Espacio (Chart.js v4).',
+            'Añadidos bloque Salud del Segundo Cerebro (Índice de organización %), listas de Últimas páginas editadas / Páginas fijadas ★ y acciones rápidas.',
+        ],
+    },
     {
         version: 'Bóveda',
         date: 'Diciembre 2026',

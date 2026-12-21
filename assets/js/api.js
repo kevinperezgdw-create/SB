@@ -4,6 +4,7 @@ const NOTEBOOKS_ENDPOINT = 'api/notebooks.php';
 const NOTES_ENDPOINT = 'api/notes.php';
 const LINKS_ENDPOINT = 'api/links.php';
 const VAULT_ENDPOINT = 'api/vault.php';
+const DASHBOARD_ENDPOINT = 'api/dashboard.php';
 
 /**
  * Ejecuta una petición JSON y devuelve la propiedad `data` de la respuesta.
@@ -257,4 +258,12 @@ export function deleteVaultItem(id) {
     return request(url, {
         method: 'DELETE',
     });
+}
+
+export function fetchDashboard(areaId = null) {
+    const url =
+        areaId !== null && areaId !== ''
+            ? `${DASHBOARD_ENDPOINT}?area_id=${encodeURIComponent(String(areaId))}`
+            : DASHBOARD_ENDPOINT;
+    return request(url, { method: 'GET' });
 }

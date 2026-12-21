@@ -649,5 +649,9 @@ export function initLinksModule({ getAreas, getAreaFilter, showToast }) {
                 await loadLinks();
             }
         },
+        openCreateModal() {
+            populateAreaSelect();
+            openCreateModal();
+        },
     };
 }

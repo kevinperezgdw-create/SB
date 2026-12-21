@@ -2114,5 +2114,19 @@ export function initNotesModule({ getAreas, getAreaFilter, showToast }) {
                 await loadTreeData();
             }
         },
+        async openNoteDirect(noteId) {
+            populateAreasSelect();
+            if (!state.initialized) {
+                state.initialized = true;
+                await loadTreeData();
+            } else {
+                await loadTreeData();
+            }
+            await openNoteById(Number(noteId));
+        },
+        openCreateNotebook() {
+            populateAreasSelect();
+            openCreateNotebookModal();
+        },
     };
 }

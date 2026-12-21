@@ -18,9 +18,10 @@ const [{ fetchDashboard }, { escapeHtml }] = await Promise.all([
 
 const STATUS_COLORS = {
     inbox: '#64748b',
-    week: '#f59e0b',
-    doing: '#6366f1',
-    waiting: '#ec4899',
+    pending: '#3b82f6',
+    in_progress: '#6366f1',
+    waiting: '#f59e0b',
+    review: '#a855f7',
     done: '#10b981',
 };
 
@@ -328,6 +329,7 @@ export function initDashboardModule({
             { label: 'Tareas sin espacio', count: tasks.without_space, target: 'tasks', tone: 'warn' },
             { label: 'Enlaces sin espacio', count: links.without_space, target: 'links', tone: 'warn' },
             { label: 'Tareas prioridad Alta activas', count: tasks.high_priority_active, target: 'tasks', tone: 'danger' },
+            { label: 'Imprevistos (TI) activos', count: tasks.unplanned_active || 0, target: 'tasks', tone: 'danger' },
         ];
 
         dom.healthList.innerHTML = '';

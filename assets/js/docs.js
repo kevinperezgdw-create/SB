@@ -123,24 +123,32 @@ const DOCS_SECTIONS = [
     {
         id: 'tareas',
         badge: 'Ejecución',
-        title: 'Tareas (Tablero Kanban)',
-        summary: 'Visualiza y prioriza el flujo de trabajo en cinco columnas con arrastrar y soltar.',
-        keywords: 'tareas kanban columnas bandeja prioridad fecha limite vencida drag drop',
+        title: 'Tareas (Tabla Operativa)',
+        summary: 'Gestiona tu agenda diaria en una Tabla Operativa agrupada por fecha límite con trazabilidad de Tareas Imprevistas (TI), triaje rápido y temporizador de enfoque.',
+        keywords: 'tareas tabla operativa estados bandeja pendiente progreso espera revision terminada imprevistos ti pomodoro temporizador enfoque sonido triaje',
         items: [
             {
-                label: 'Cinco estados de flujo',
-                text: 'Las tarjetas se organizan en Bandeja de entrada, Prioridad semana, En curso, Esperando tercero y Completado.',
+                label: 'Seis estados unificados',
+                text: 'Cada tarea avanza entre Bandeja de entrada, Pendiente, En progreso, En espera, Requiere revisión y Terminada.',
             },
             {
-                label: 'Arrastrar y soltar',
-                text: 'Arrastra cualquier tarjeta entre columnas para actualizar su estado automáticamente en la base de datos.',
+                label: 'KPIs clicables e Impacto TI',
+                text: 'La franja superior resume cantidad y porcentaje por estado, distinguiendo Terminadas planificadas, ⚡ TI activas (ámbar) y TI Terminadas (cian). Haz clic en cualquier tarjeta para filtrar al instante. El indicador "Impacto TI" calcula el % de tareas imprevistas y el tiempo enfocado invertido en ellas.',
             },
             {
-                label: 'Filtros y detalles',
-                text: 'Filtra por prioridad (Todas, Alta, Media, Baja) desde la barra superior o por Espacio desde el menú lateral. Haz clic en una tarjeta para editar título, fecha límite, prioridad o notas de detalle.',
+                label: 'Agrupación por fecha y edición inline',
+                text: 'Filtra por Hoy, Próximos 7 días, Todas o Sin fecha, activa "Solo TI" o "Mostrar terminadas". Usa la fila fija superior para crear tareas rápido con Enter. En cada fila puedes ciclar prioridad, marcar ⚡ TI, cambiar fecha, estado o espacio, pulsar el título para abrir detalles o ▶ para cargarla en el temporizador.',
+            },
+            {
+                label: 'Panel auxiliar: Carga por Espacio y Triaje',
+                text: 'El panel derecho colapsable incluye el gráfico de barras "Carga por Espacio" (clic en una barra para filtrar) y la bandeja "Sin espacio / Bandeja" para asignar espacio, fecha límite o pasar tareas a Pendiente en un clic.',
+            },
+            {
+                label: 'Temporizador de Enfoque ajustable',
+                text: 'Usa presets (15m, 25m, 45m, 60m), minutos libres (1–180) o descansos (5m / 10m). Persiste entre módulos con una píldora en la barra superior y contador en la pestaña del navegador. Al iniciar puede pasar la tarea a En progreso; al completar reproduce una campana (Web Audio), envía notificación y suma automáticamente los minutos enfocados a la tarea.',
             },
         ],
-        tip: 'El contador de "tareas activas" de la barra superior excluye automáticamente las tarjetas que ya están en la columna Completado.',
+        tip: 'Colapsa el panel auxiliar con "Ocultar panel" cuando necesites máxima anchura para revisar tu tabla diaria.',
     },
     {
         id: 'enlaces',
@@ -219,6 +227,16 @@ const DOCS_SECTIONS = [
 ];
 
 const DOCS_CHANGELOG = [
+    {
+        version: 'Tareas Ops',
+        date: 'Diciembre 2026',
+        title: 'Tabla Operativa de Tareas, Tareas Imprevistas (TI), Triaje y Temporizador de Enfoque',
+        highlights: [
+            'Migración SQL idempotente (database/migration_tasks_ops.sql) unificando 6 estados (inbox, pending, in_progress, waiting, review, done), is_unplanned (TI) y focus_minutes.',
+            'Reemplazado el tablero Kanban por la Tabla Operativa agrupada por fecha límite con KPIs clicables, Impacto TI, fila fija de creación rápida y edición inline sin modales.',
+            'Añadido panel auxiliar colapsable con Temporizador de Enfoque (Web Audio, notificaciones, persistencia global y registro automático de focus_minutes), gráfico de Carga por Espacio y bandeja de triaje.',
+        ],
+    },
     {
         version: 'Dashboard',
         date: 'Diciembre 2026',

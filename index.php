@@ -136,16 +136,16 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
 
                 <div class="topbar-right">
                     <div class="topbar-actions" id="topbarTasksActions" hidden>
-                        <div class="priority-filter-group" id="priorityFilterGroup" role="group" aria-label="Filtrar por prioridad">
-                            <button type="button" class="filter-pill is-active" data-priority="">Todas</button>
-                            <button type="button" class="filter-pill" data-priority="high">Alta</button>
-                            <button type="button" class="filter-pill" data-priority="medium">Media</button>
-                            <button type="button" class="filter-pill" data-priority="low">Baja</button>
-                        </div>
+                        <button type="button" class="btn-secondary btn-sm" id="tasksAuxPanelToggleBtn" aria-expanded="true" aria-controls="tasksAuxPanel">Ocultar panel</button>
                         <button type="button" class="btn-primary" id="newTaskBtn">+ Nueva tarea</button>
                     </div>
 
                     <div class="topbar-global-controls">
+                        <button type="button" class="topbar-timer-pill" id="topbarTimerPill" title="Ir al temporizador de enfoque" hidden>
+                            <span class="timer-pill-dot" aria-hidden="true"></span>
+                            <span class="timer-pill-time" id="topbarTimerPillTime">25:00</span>
+                            <span class="timer-pill-label" id="topbarTimerPillLabel">Enfoque</span>
+                        </button>
                         <div class="font-scale-control" id="fontScaleControl" role="group" aria-label="Tamaño de texto">
                             <button type="button" class="font-scale-btn" data-font-scale="sm" title="Texto compacto" aria-label="Texto compacto" aria-pressed="false">A-</button>
                             <button type="button" class="font-scale-btn is-active" data-font-scale="md" title="Texto normal" aria-label="Texto normal" aria-pressed="true">A</button>
@@ -269,66 +269,185 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
             </section>
 
             <main class="module-view" id="view-tasks" hidden>
-                <div class="kanban-board" id="kanbanBoard">
-                    <section class="kanban-column" data-status="inbox">
-                        <header class="kanban-column-header">
-                            <div class="column-title-wrap">
-                                <span class="status-dot status-dot--inbox"></span>
-                                <h2 class="column-title">Bandeja de entrada</h2>
-                                <span class="column-count">0</span>
-                            </div>
-                            <button type="button" class="column-add-btn" data-status="inbox" title="Nueva tarea en Bandeja de entrada" aria-label="Nueva tarea en Bandeja de entrada">+</button>
-                        </header>
-                        <div class="kanban-cards" data-status="inbox"></div>
-                    </section>
+                <div class="tasks-ops-workspace" id="tasksOpsWorkspace">
+                    <div class="tasks-kpi-strip" id="tasksKpiStrip">
+                        <button type="button" class="tasks-kpi-card is-active" data-kpi-filter="all">
+                            <span class="tkpi-label">Total</span>
+                            <strong class="tkpi-value" data-kpi-val="all">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="all">100%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card" data-kpi-filter="inbox">
+                            <span class="tkpi-label">Bandeja</span>
+                            <strong class="tkpi-value" data-kpi-val="inbox">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="inbox">0%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card" data-kpi-filter="pending">
+                            <span class="tkpi-label">Pendientes</span>
+                            <strong class="tkpi-value" data-kpi-val="pending">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="pending">0%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card" data-kpi-filter="in_progress">
+                            <span class="tkpi-label">En progreso</span>
+                            <strong class="tkpi-value" data-kpi-val="in_progress">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="in_progress">0%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card" data-kpi-filter="waiting">
+                            <span class="tkpi-label">En espera</span>
+                            <strong class="tkpi-value" data-kpi-val="waiting">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="waiting">0%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card" data-kpi-filter="review">
+                            <span class="tkpi-label">Revisión</span>
+                            <strong class="tkpi-value" data-kpi-val="review">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="review">0%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card tasks-kpi-card--done" data-kpi-filter="done_planned">
+                            <span class="tkpi-label">Terminadas</span>
+                            <strong class="tkpi-value" data-kpi-val="done_planned">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="done_planned">0%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card tasks-kpi-card--ti-active" data-kpi-filter="ti_active">
+                            <span class="tkpi-label">⚡ TI activas</span>
+                            <strong class="tkpi-value" data-kpi-val="ti_active">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="ti_active">0%</span>
+                        </button>
+                        <button type="button" class="tasks-kpi-card tasks-kpi-card--ti-done" data-kpi-filter="ti_done">
+                            <span class="tkpi-label">TI Terminadas</span>
+                            <strong class="tkpi-value" data-kpi-val="ti_done">0</strong>
+                            <span class="tkpi-pct" data-kpi-pct="ti_done">0%</span>
+                        </button>
+                        <div class="tasks-ti-impact" id="tasksTiImpact" title="Porcentaje y minutos invertidos en Tareas Imprevistas">
+                            <span class="ti-impact-label">Impacto TI</span>
+                            <strong class="ti-impact-value" id="tasksTiImpactPct">0%</strong>
+                            <span class="ti-impact-mins" id="tasksTiImpactMins">0m enfocados</span>
+                        </div>
+                    </div>
 
-                    <section class="kanban-column" data-status="week">
-                        <header class="kanban-column-header">
-                            <div class="column-title-wrap">
-                                <span class="status-dot status-dot--week"></span>
-                                <h2 class="column-title">Prioridad semana</h2>
-                                <span class="column-count">0</span>
+                    <div class="tasks-ops-layout" id="tasksOpsLayout">
+                        <div class="tasks-table-column">
+                            <div class="tasks-filters-bar">
+                                <div class="tasks-timeframe-group" id="tasksTimeframeGroup" role="group" aria-label="Enfoque temporal">
+                                    <button type="button" class="filter-pill" data-timeframe="today">Hoy</button>
+                                    <button type="button" class="filter-pill" data-timeframe="week7">Próximos 7 días</button>
+                                    <button type="button" class="filter-pill is-active" data-timeframe="all">Todas</button>
+                                    <button type="button" class="filter-pill" data-timeframe="nodate">Sin fecha</button>
+                                </div>
+                                <button type="button" class="tasks-ti-filter-btn" id="tasksOnlyTiBtn" aria-pressed="false">⚡ Solo TI</button>
+                                <input type="search" id="tasksSearchInput" class="tasks-search-input" placeholder="Buscar tarea..." aria-label="Buscar tarea">
+                                <div class="priority-filter-group" id="priorityFilterGroup" role="group" aria-label="Filtrar por prioridad">
+                                    <button type="button" class="filter-pill is-active" data-priority="">Todas</button>
+                                    <button type="button" class="filter-pill" data-priority="high">Alta</button>
+                                    <button type="button" class="filter-pill" data-priority="medium">Media</button>
+                                    <button type="button" class="filter-pill" data-priority="low">Baja</button>
+                                </div>
+                                <label class="tasks-show-done-label">
+                                    <input type="checkbox" id="tasksShowDoneToggle">
+                                    <span>Mostrar terminadas</span>
+                                </label>
                             </div>
-                            <button type="button" class="column-add-btn" data-status="week" title="Nueva tarea en Prioridad semana" aria-label="Nueva tarea en Prioridad semana">+</button>
-                        </header>
-                        <div class="kanban-cards" data-status="week"></div>
-                    </section>
 
-                    <section class="kanban-column" data-status="doing">
-                        <header class="kanban-column-header">
-                            <div class="column-title-wrap">
-                                <span class="status-dot status-dot--doing"></span>
-                                <h2 class="column-title">En curso</h2>
-                                <span class="column-count">0</span>
-                            </div>
-                            <button type="button" class="column-add-btn" data-status="doing" title="Nueva tarea en En curso" aria-label="Nueva tarea en En curso">+</button>
-                        </header>
-                        <div class="kanban-cards" data-status="doing"></div>
-                    </section>
+                            <form class="tasks-quick-add" id="taskQuickAddForm" autocomplete="off">
+                                <input type="text" id="quickAddTitle" class="quick-add-title" maxlength="255" placeholder="Añadir tarea rápida y pulsar Enter..." aria-label="Título de nueva tarea" required>
+                                <button type="button" class="quick-add-ti-btn" id="quickAddTiBtn" title="Marcar como Tarea Imprevista (TI)" aria-pressed="false">⚡ TI</button>
+                                <input type="date" id="quickAddDueDate" class="quick-add-date" aria-label="Fecha límite">
+                                <select id="quickAddPriority" class="quick-add-select" aria-label="Prioridad">
+                                    <option value="high">Alta</option>
+                                    <option value="medium" selected>Media</option>
+                                    <option value="low">Baja</option>
+                                </select>
+                                <select id="quickAddStatus" class="quick-add-select" aria-label="Estado">
+                                    <option value="inbox">Bandeja</option>
+                                    <option value="pending" selected>Pendiente</option>
+                                    <option value="in_progress">En progreso</option>
+                                    <option value="waiting">En espera</option>
+                                    <option value="review">Revisión</option>
+                                    <option value="done">Terminada</option>
+                                </select>
+                                <select id="quickAddArea" class="quick-add-select" aria-label="Espacio">
+                                    <option value="">Sin espacio</option>
+                                </select>
+                                <button type="submit" class="btn-primary btn-sm quick-add-submit" title="Crear tarea" aria-label="Crear tarea">+</button>
+                            </form>
 
-                    <section class="kanban-column" data-status="waiting">
-                        <header class="kanban-column-header">
-                            <div class="column-title-wrap">
-                                <span class="status-dot status-dot--waiting"></span>
-                                <h2 class="column-title">Esperando tercero</h2>
-                                <span class="column-count">0</span>
+                            <div class="tasks-table-scroll">
+                                <div class="tasks-table-head" aria-hidden="true">
+                                    <span>Prio</span>
+                                    <span>TI</span>
+                                    <span>Tarea</span>
+                                    <span>Fecha límite</span>
+                                    <span>Estado</span>
+                                    <span>Espacio</span>
+                                    <span>Enfoque</span>
+                                </div>
+                                <div class="tasks-table-groups" id="tasksTableGroups"></div>
                             </div>
-                            <button type="button" class="column-add-btn" data-status="waiting" title="Nueva tarea en Esperando tercero" aria-label="Nueva tarea en Esperando tercero">+</button>
-                        </header>
-                        <div class="kanban-cards" data-status="waiting"></div>
-                    </section>
+                        </div>
 
-                    <section class="kanban-column" data-status="done">
-                        <header class="kanban-column-header">
-                            <div class="column-title-wrap">
-                                <span class="status-dot status-dot--done"></span>
-                                <h2 class="column-title">Completado</h2>
-                                <span class="column-count">0</span>
-                            </div>
-                            <button type="button" class="column-add-btn" data-status="done" title="Nueva tarea en Completado" aria-label="Nueva tarea en Completado">+</button>
-                        </header>
-                        <div class="kanban-cards" data-status="done"></div>
-                    </section>
+                        <aside class="tasks-aux-panel" id="tasksAuxPanel" aria-label="Panel auxiliar de tareas">
+                            <section class="aux-card timer-dock" id="focusTimerDock">
+                                <header class="aux-card-header">
+                                    <h2>Temporizador de Enfoque</h2>
+                                    <button type="button" class="aux-link-btn" id="timerClearTaskBtn" hidden>Quitar tarea</button>
+                                </header>
+                                <div class="timer-task-label" id="timerTaskLabel">Sin tarea vinculada (sesión libre)</div>
+                                <div class="timer-display" id="timerDisplay">25:00</div>
+
+                                <div class="timer-mode-tabs" role="group" aria-label="Modo del temporizador">
+                                    <button type="button" class="filter-pill is-active" data-timer-mode="focus" data-timer-minutes="25">Enfoque</button>
+                                    <button type="button" class="filter-pill" data-timer-mode="break" data-timer-minutes="5">Descanso 5m</button>
+                                    <button type="button" class="filter-pill" data-timer-mode="break" data-timer-minutes="10">Descanso 10m</button>
+                                </div>
+
+                                <div class="timer-duration-row">
+                                    <div class="timer-presets" role="group" aria-label="Duraciones rápidas">
+                                        <button type="button" class="timer-preset-btn" data-timer-preset="15">15m</button>
+                                        <button type="button" class="timer-preset-btn is-active" data-timer-preset="25">25m</button>
+                                        <button type="button" class="timer-preset-btn" data-timer-preset="45">45m</button>
+                                        <button type="button" class="timer-preset-btn" data-timer-preset="60">60m</button>
+                                    </div>
+                                    <label class="timer-custom-label" title="Minutos personalizados (1-180)">
+                                        <input type="number" id="timerCustomMinutes" min="1" max="180" value="25" aria-label="Minutos personalizados">
+                                        <span>min</span>
+                                    </label>
+                                </div>
+
+                                <div class="timer-main-actions">
+                                    <button type="button" class="btn-primary btn-sm timer-start-btn" id="timerStartPauseBtn">Iniciar</button>
+                                    <button type="button" class="btn-secondary btn-sm" id="timerResetBtn">Reiniciar</button>
+                                    <button type="button" class="btn-secondary btn-sm" id="timerFinishBtn">Terminar</button>
+                                </div>
+
+                                <div class="timer-utility-row">
+                                    <button type="button" class="timer-util-btn" id="timerTestSoundBtn">Probar sonido</button>
+                                    <button type="button" class="timer-util-btn" id="timerMuteBtn" aria-pressed="false">Sonido activo</button>
+                                </div>
+
+                                <label class="timer-auto-check">
+                                    <input type="checkbox" id="timerAutoProgressCheck" checked>
+                                    <span>Pasar tarea a <strong>En progreso</strong> al iniciar</span>
+                                </label>
+                            </section>
+
+                            <section class="aux-card" id="tasksSpaceChartCard">
+                                <header class="aux-card-header">
+                                    <h2>Carga por Espacio</h2>
+                                    <span class="aux-card-sub">Clic para filtrar</span>
+                                </header>
+                                <div class="tasks-space-chart-wrap">
+                                    <canvas id="tasksSpaceChart"></canvas>
+                                    <div class="dashboard-chart-empty" id="tasksSpaceChartEmpty" hidden>Sin tareas para graficar.</div>
+                                </div>
+                            </section>
+
+                            <section class="aux-card" id="tasksTriageCard">
+                                <header class="aux-card-header">
+                                    <h2>Sin espacio / Bandeja</h2>
+                                    <span class="active-count-badge" id="tasksTriageCount">0</span>
+                                </header>
+                                <div class="triage-list" id="tasksTriageList"></div>
+                            </section>
+                        </aside>
+                    </div>
                 </div>
             </main>
 
@@ -577,13 +696,14 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                         </select>
                     </div>
                     <div class="form-field">
-                        <label for="taskStatus">Columna / Estado</label>
+                        <label for="taskStatus">Estado</label>
                         <select id="taskStatus" name="status">
                             <option value="inbox">Bandeja de entrada</option>
-                            <option value="week">Prioridad semana</option>
-                            <option value="doing">En curso</option>
-                            <option value="waiting">Esperando tercero</option>
-                            <option value="done">Completado</option>
+                            <option value="pending" selected>Pendiente</option>
+                            <option value="in_progress">En progreso</option>
+                            <option value="waiting">En espera</option>
+                            <option value="review">Requiere revisión</option>
+                            <option value="done">Terminada</option>
                         </select>
                     </div>
                 </div>
@@ -601,6 +721,14 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                         <label for="taskDueDate">Fecha límite</label>
                         <input type="date" id="taskDueDate" name="due_date">
                     </div>
+                </div>
+
+                <div class="task-modal-ti-row">
+                    <label class="vault-check-label">
+                        <input type="checkbox" id="taskIsUnplanned">
+                        <span>⚡ Marcar como <strong>Tarea Imprevista (TI)</strong></span>
+                    </label>
+                    <span class="task-focus-hint" id="taskFocusMinutesHint" hidden>0m enfocados</span>
                 </div>
 
                 <div class="form-field">

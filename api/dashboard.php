@@ -84,10 +84,11 @@ try {
     // 1. Tareas
     $statusLabels = [
         'inbox' => 'Bandeja de entrada',
-        'week' => 'Prioridad semana',
-        'doing' => 'En curso',
-        'waiting' => 'Esperando tercero',
-        'done' => 'Completado',
+        'pending' => 'Pendiente',
+        'in_progress' => 'En progreso',
+        'waiting' => 'En espera',
+        'review' => 'Requiere revisión',
+        'done' => 'Terminada',
     ];
     $statusCounts = array_fill_keys(array_keys($statusLabels), 0);
 
@@ -119,13 +120,21 @@ try {
     $stmt = $pdo->prepare(
         "SELECT
             SUM(CASE WHEN status <> 'done' AND priority = 'high' THEN 1 ELSE 0 END) AS high_active,
-            SUM(CASE WHEN area_id IS NULL THEN 1 ELSE 0 END) AS without_space
+            SUM(CASE WHEN area_id IS NULL THEN 1 ELSE 0 END) AS without_space,
+            SUM(CASE WHEN is_unplanned = 1 THEN 1 ELSE 0 END) AS unplanned_total,
+            SUM(CASE WHEN status <> 'done' AND is_unplanned = 1 THEN 1 ELSE 0 END) AS unplanned_active,
+            SUM(CASE WHEN status = 'done' AND is_unplanned = 1 THEN 1 ELSE 0 END) AS unplanned_done,
+            SUM(CASE WHEN is_unplanned = 1 THEN focus_minutes ELSE 0 END) AS unplanned_focus_minutes
          FROM tasks{$areaWhere}"
     );
     $stmt->execute($areaParams);
     $taskExtras = $stmt->fetch() ?: [];
     $tasksHighActive = (int) ($taskExtras['high_active'] ?? 0);
     $tasksWithoutSpace = (int) ($taskExtras['without_space'] ?? 0);
+    $tasksUnplannedTotal = (int) ($taskExtras['unplanned_total'] ?? 0);
+    $tasksUnplannedActive = (int) ($taskExtras['unplanned_active'] ?? 0);
+    $tasksUnplannedDone = (int) ($taskExtras['unplanned_done'] ?? 0);
+    $tasksUnplannedFocusMinutes = (int) ($taskExtras['unplanned_focus_minutes'] ?? 0);
 
     // 2. Cuadernos y desglose por Espacio (consultas separadas para evitar producto cartesiano)
     $stmt = $pdo->prepare(
@@ -300,6 +309,10 @@ try {
                 'completion_percent' => $tasksCompletionPct,
                 'high_priority_active' => $tasksHighActive,
                 'without_space' => $tasksWithoutSpace,
+                'unplanned_total' => $tasksUnplannedTotal,
+                'unplanned_active' => $tasksUnplannedActive,
+                'unplanned_done' => $tasksUnplannedDone,
+                'unplanned_focus_minutes' => $tasksUnplannedFocusMinutes,
                 'by_status' => $byStatus,
             ],
             'notebooks' => [

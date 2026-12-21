@@ -59,16 +59,20 @@ CREATE TABLE IF NOT EXISTS tasks (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     area_id INT UNSIGNED NULL,
     title VARCHAR(255) NOT NULL,
-    status ENUM('inbox', 'week', 'doing', 'waiting', 'done') NOT NULL DEFAULT 'inbox',
+    status ENUM('inbox', 'pending', 'in_progress', 'waiting', 'review', 'done') NOT NULL DEFAULT 'inbox',
     priority ENUM('high', 'medium', 'low') NOT NULL DEFAULT 'medium',
     due_date DATE NULL,
     details TEXT NULL,
+    is_unplanned TINYINT(1) NOT NULL DEFAULT 0,
+    focus_minutes INT UNSIGNED NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     KEY idx_tasks_area_id (area_id),
     KEY idx_tasks_status (status),
     KEY idx_tasks_priority (priority),
     KEY idx_tasks_due_date (due_date),
+    KEY idx_tasks_due_status (due_date, status),
+    KEY idx_tasks_is_unplanned (is_unplanned),
     CONSTRAINT fk_tasks_area
         FOREIGN KEY (area_id) REFERENCES areas (id)
         ON DELETE SET NULL

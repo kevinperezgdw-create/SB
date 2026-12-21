@@ -62,7 +62,7 @@ export function deleteArea(id) {
     });
 }
 
-export function fetchTasks({ areaId = null, status = null, priority = null } = {}) {
+export function fetchTasks({ areaId = null, status = null, priority = null, isUnplanned = null } = {}) {
     const params = new URLSearchParams();
     if (areaId !== null && areaId !== '') {
         params.set('area_id', String(areaId));
@@ -72,6 +72,9 @@ export function fetchTasks({ areaId = null, status = null, priority = null } = {
     }
     if (priority) {
         params.set('priority', priority);
+    }
+    if (isUnplanned !== null && isUnplanned !== '') {
+        params.set('is_unplanned', isUnplanned ? '1' : '0');
     }
 
     const query = params.toString();
@@ -92,6 +95,10 @@ export function updateTask(id, taskData) {
         method: 'PATCH',
         body: JSON.stringify(taskData),
     });
+}
+
+export function addTaskFocusMinutes(id, minutes) {
+    return updateTask(id, { add_focus_minutes: Math.max(1, Math.round(Number(minutes) || 0)) });
 }
 
 export function deleteTask(id) {

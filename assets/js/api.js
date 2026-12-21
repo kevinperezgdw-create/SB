@@ -3,6 +3,7 @@ const TASKS_ENDPOINT = 'api/tasks.php';
 const NOTEBOOKS_ENDPOINT = 'api/notebooks.php';
 const NOTES_ENDPOINT = 'api/notes.php';
 const LINKS_ENDPOINT = 'api/links.php';
+const VAULT_ENDPOINT = 'api/vault.php';
 
 /**
  * Ejecuta una petición JSON y devuelve la propiedad `data` de la respuesta.
@@ -220,6 +221,39 @@ export function updateLink(id, linkData) {
 
 export function deleteLink(id) {
     const url = `${LINKS_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'DELETE',
+    });
+}
+
+export function fetchVault() {
+    return request(VAULT_ENDPOINT, { method: 'GET' });
+}
+
+export function setupVault(metaData) {
+    return request(VAULT_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'setup', ...metaData }),
+    });
+}
+
+export function createVaultItem(itemData) {
+    return request(VAULT_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify(itemData),
+    });
+}
+
+export function updateVaultItem(id, itemData) {
+    const url = `${VAULT_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
+    return request(url, {
+        method: 'PATCH',
+        body: JSON.stringify(itemData),
+    });
+}
+
+export function deleteVaultItem(id) {
+    const url = `${VAULT_ENDPOINT}?id=${encodeURIComponent(String(id))}`;
     return request(url, {
         method: 'DELETE',
     });

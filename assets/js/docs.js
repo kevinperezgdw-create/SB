@@ -160,9 +160,49 @@ const DOCS_SECTIONS = [
         ],
         tip: 'Si trabajas en pantallas pequeñas o en sesiones largas de lectura en Cuadernos, cambia a "Grande" (A+) y colapsa la barra lateral izquierda.',
     },
+    {
+        id: 'boveda',
+        badge: 'Seguridad',
+        title: 'Bóveda de Contraseñas',
+        summary: 'Almacena usuarios, contraseñas, URLs y notas sensibles con cifrado real de conocimiento cero en el navegador (Web Crypto API).',
+        keywords: 'boveda contraseñas vault maestra pbkdf2 aes-gcm cifrado conocimiento cero bloqueo automatico portapapeles generador',
+        items: [
+            {
+                label: 'Configuración inicial y Contraseña Maestra',
+                text: 'La primera vez que abres la Bóveda creas tu Contraseña Maestra (mínimo 8 caracteres, ideal 14+). Se verifica cifrando una cadena testigo con PBKDF2 (SHA-256, 250,000 iteraciones) + AES-256-GCM. Si la olvidas no existe recuperación posible.',
+            },
+            {
+                label: 'Cifrado local de conocimiento cero',
+                text: 'La Contraseña Maestra y la clave derivada viven únicamente en la memoria RAM de la pestaña mientras está desbloqueada. Nunca se envían al servidor ni se guardan en localStorage, sessionStorage o MySQL; la base de datos solo almacena datos cifrados con un IV único por registro.',
+            },
+            {
+                label: 'Requisito de contexto seguro',
+                text: 'Web Crypto API requiere HTTPS (por ejemplo https://sb.test en Laragon o tu dominio con SSL en Hostinger) o localhost. Si accedes por HTTP sin cifrado, la Bóveda muestra un aviso preventivo.',
+            },
+            {
+                label: 'Bloqueo automático y portapapeles',
+                text: 'La Bóveda se bloquea automáticamente tras 5 minutos de inactividad o al pulsar "Bloquear". Al copiar una contraseña, se intenta limpiar del portapapeles automáticamente pasados 30 segundos si la pestaña sigue activa.',
+            },
+            {
+                label: 'Generador de contraseñas y Espacios',
+                text: 'El modal de creación/edición incluye un generador criptográfico (longitud 12–32, mayúsculas, minúsculas, números y símbolos) y permite asociar cada credencial a un Espacio para filtrarla desde el menú lateral.',
+            },
+        ],
+        tip: 'Usa una frase de paso larga y única como Contraseña Maestra, y pulsa "Bloquear" cuando termines de consultar tus accesos en un equipo compartido.',
+    },
 ];
 
 const DOCS_CHANGELOG = [
+    {
+        version: 'Bóveda',
+        date: 'Diciembre 2026',
+        title: 'Bóveda de Contraseñas con cifrado Zero-Knowledge',
+        highlights: [
+            'Nuevo módulo Bóveda protegido con Contraseña Maestra y cifrado en cliente mediante Web Crypto API (PBKDF2 SHA-256 250,000 iteraciones + AES-256-GCM).',
+            'Añadidas tablas vault_meta y vault_items (solo ciphertext e IV) con API REST api/vault.php protegida con sesión.',
+            'Incorporados bloqueo automático tras 5 minutos de inactividad, botón Bloquear, limpieza de portapapeles a los 30 s, filtro por Espacio y generador de contraseñas (12–32 caracteres).',
+        ],
+    },
     {
         version: 'Bloque 1',
         date: 'Diciembre 2026',

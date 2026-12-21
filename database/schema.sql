@@ -91,6 +91,30 @@ CREATE TABLE IF NOT EXISTS links (
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS vault_meta (
+    id TINYINT UNSIGNED NOT NULL DEFAULT 1 PRIMARY KEY,
+    kdf_salt VARCHAR(64) NOT NULL,
+    kdf_iterations INT UNSIGNED NOT NULL DEFAULT 250000,
+    verifier_iv VARCHAR(64) NOT NULL,
+    verifier_ct TEXT NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS vault_items (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    area_id INT UNSIGNED NULL,
+    iv VARCHAR(64) NOT NULL,
+    ciphertext MEDIUMTEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_vault_items_area_id (area_id),
+    KEY idx_vault_items_updated_at (updated_at),
+    CONSTRAINT fk_vault_items_area
+        FOREIGN KEY (area_id) REFERENCES areas (id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT IGNORE INTO areas (name, slug, color) VALUES
     ('Web WP/Elementor', 'web-wp-elementor', '#3b82f6'),
     ('Servidores/NOC', 'servidores-noc', '#10b981'),

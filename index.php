@@ -71,6 +71,13 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                         </svg>
                         <span>Enlaces</span>
                     </button>
+                    <button type="button" class="nav-item" data-module="vault">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                        <span>Bóveda</span>
+                    </button>
                     <button type="button" class="nav-item" data-module="docs">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="12" cy="12" r="10"></circle>
@@ -321,6 +328,97 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
 
                     <div class="links-grid-scroll">
                         <div class="links-grid" id="linksGrid"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="module-view" id="view-vault" hidden>
+                <div class="vault-workspace" id="vaultWorkspace">
+                    <div class="vault-gate" id="vaultInsecurePanel" hidden>
+                        <div class="vault-gate-card">
+                            <div class="vault-gate-icon vault-gate-icon--warn" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                </svg>
+                            </div>
+                            <span class="placeholder-tag">Contexto seguro requerido</span>
+                            <h2>Web Crypto API no disponible</h2>
+                            <p>La Bóveda de Contraseñas usa cifrado <strong>AES-256-GCM</strong> en el navegador, lo cual requiere acceder mediante <code>HTTPS</code> (por ejemplo <code>https://sb.test</code> en Laragon o tu dominio SSL en Hostinger) o <code>localhost</code>.</p>
+                        </div>
+                    </div>
+
+                    <div class="vault-gate" id="vaultSetupPanel" hidden>
+                        <div class="vault-gate-card">
+                            <div class="vault-gate-icon" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                </svg>
+                            </div>
+                            <span class="placeholder-tag">Configuración inicial · Conocimiento cero</span>
+                            <h2>Crea tu Contraseña Maestra</h2>
+                            <p>Todas tus credenciales se cifran localmente en tu navegador con <strong>PBKDF2 (SHA-256, 250,000 iteraciones) + AES-256-GCM</strong>. La contraseña maestra nunca se envía al servidor ni se almacena en ningún sitio.</p>
+                            <div class="vault-warning-box" role="alert">
+                                <strong>Aviso importante:</strong> si olvidas tu Contraseña Maestra no existe forma de recuperar ni descifrar los registros guardados.
+                            </div>
+                            <form class="vault-gate-form" id="vaultSetupForm" autocomplete="off">
+                                <div class="form-field">
+                                    <label for="vaultSetupPassword">Contraseña Maestra</label>
+                                    <input type="password" id="vaultSetupPassword" minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres (ideal 14+)" required>
+                                    <div class="vault-strength" aria-live="polite">
+                                        <div class="vault-strength-track">
+                                            <div class="vault-strength-bar" id="vaultStrengthBar"></div>
+                                        </div>
+                                        <span class="vault-strength-text" id="vaultStrengthText">Fortaleza: —</span>
+                                    </div>
+                                </div>
+                                <div class="form-field">
+                                    <label for="vaultSetupConfirm">Confirmar Contraseña Maestra</label>
+                                    <input type="password" id="vaultSetupConfirm" minlength="8" autocomplete="new-password" placeholder="Repite tu contraseña maestra" required>
+                                </div>
+                                <button type="submit" class="btn-primary vault-gate-submit" id="vaultSetupSubmitBtn">Crear bóveda cifrada</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="vault-gate" id="vaultLockedPanel" hidden>
+                        <div class="vault-gate-card">
+                            <div class="vault-gate-icon" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                            </div>
+                            <span class="placeholder-tag">Bóveda bloqueada</span>
+                            <h2>Ingresa tu Contraseña Maestra</h2>
+                            <p>Las credenciales permanecen cifradas en MySQL y solo se descifran en memoria mientras la bóveda esté abierta.</p>
+                            <form class="vault-gate-form" id="vaultUnlockForm" autocomplete="off">
+                                <div class="form-field">
+                                    <label for="vaultUnlockPassword">Contraseña Maestra</label>
+                                    <input type="password" id="vaultUnlockPassword" autocomplete="current-password" placeholder="Tu contraseña maestra..." required>
+                                </div>
+                                <div class="vault-error-msg" id="vaultUnlockError" role="alert" hidden></div>
+                                <button type="submit" class="btn-primary vault-gate-submit" id="vaultUnlockSubmitBtn">Desbloquear bóveda</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="vault-unlocked" id="vaultUnlockedPanel" hidden>
+                        <div class="vault-toolbar">
+                            <div class="vault-toolbar-filters">
+                                <input type="search" id="vaultSearchInput" class="vault-search-input" placeholder="Buscar por título, usuario, URL o notas..." aria-label="Buscar credenciales">
+                                <span class="active-count-badge" id="vaultCountBadge">0 credenciales</span>
+                                <span class="vault-autolock-badge" id="vaultAutoLockBadge">Bloqueo auto: 5 min</span>
+                            </div>
+                            <div class="vault-toolbar-actions">
+                                <button type="button" class="btn-secondary" id="vaultLockBtn">Bloquear</button>
+                                <button type="button" class="btn-primary" id="newVaultItemBtn">+ Nueva credencial</button>
+                            </div>
+                        </div>
+                        <div class="vault-grid-scroll">
+                            <div class="vault-grid" id="vaultItemsGrid"></div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -580,6 +678,80 @@ $jsVersion = (string) ($jsFiles !== [] ? max(array_map(static fn (string $f): in
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="assignQuickNoteCancelBtn">Cancelar</button>
                         <button type="submit" class="btn-primary">Mover a Cuadernos</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Credencial (Bóveda) -->
+    <div class="modal-backdrop" id="vaultItemModal" role="dialog" aria-modal="true" aria-labelledby="vaultItemModalTitle" hidden>
+        <div class="modal-card">
+            <header class="modal-header">
+                <h2 id="vaultItemModalTitle">Nueva credencial</h2>
+                <button type="button" class="icon-btn" id="vaultItemModalCloseBtn" aria-label="Cerrar modal">&times;</button>
+            </header>
+            <form class="modal-form" id="vaultItemForm" autocomplete="off">
+                <input type="hidden" id="vaultItemId" value="">
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="vaultItemTitle">Título / Servicio</label>
+                        <input type="text" id="vaultItemTitle" maxlength="200" placeholder="Ej. Panel Hosting Hostinger" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="vaultItemArea">Espacio</label>
+                        <select id="vaultItemArea">
+                            <option value="">Sin espacio</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="vaultItemUsername">Usuario / Email</label>
+                    <input type="text" id="vaultItemUsername" maxlength="255" placeholder="usuario@dominio.com" autocomplete="off">
+                </div>
+
+                <div class="form-field">
+                    <label for="vaultItemPassword">Contraseña</label>
+                    <div class="vault-password-input-row">
+                        <input type="password" id="vaultItemPassword" maxlength="512" placeholder="Contraseña o token secreto..." autocomplete="new-password" required>
+                        <button type="button" class="btn-secondary btn-sm" id="vaultToggleModalPwdBtn">Mostrar</button>
+                        <button type="button" class="btn-secondary btn-sm" id="vaultGenToggleBtn">Generar</button>
+                    </div>
+
+                    <div class="vault-generator-box" id="vaultGeneratorBox" hidden>
+                        <div class="vault-gen-row">
+                            <label for="vaultGenLength">Longitud: <strong id="vaultGenLengthVal">20</strong></label>
+                            <input type="range" id="vaultGenLength" min="12" max="32" value="20">
+                        </div>
+                        <div class="vault-gen-options">
+                            <label class="vault-check-label"><input type="checkbox" id="vaultGenUpper" checked> Mayúsculas (A-Z)</label>
+                            <label class="vault-check-label"><input type="checkbox" id="vaultGenLower" checked> Minúsculas (a-z)</label>
+                            <label class="vault-check-label"><input type="checkbox" id="vaultGenNumbers" checked> Números (0-9)</label>
+                            <label class="vault-check-label"><input type="checkbox" id="vaultGenSymbols" checked> Símbolos (!@#$...)</label>
+                        </div>
+                        <div class="vault-gen-actions">
+                            <button type="button" class="btn-primary btn-sm" id="vaultGenApplyBtn">Generar y aplicar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="vaultItemUrl">URL (opcional)</label>
+                    <input type="url" id="vaultItemUrl" maxlength="2048" placeholder="https://...">
+                </div>
+
+                <div class="form-field">
+                    <label for="vaultItemNotes">Notas seguras (opcional)</label>
+                    <textarea id="vaultItemNotes" placeholder="PIN, códigos de respaldo, preguntas de seguridad o contexto cifrado..."></textarea>
+                </div>
+
+                <footer class="modal-footer">
+                    <button type="button" class="btn-danger" id="vaultItemDeleteBtn" hidden>Eliminar</button>
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="vaultItemCancelBtn">Cancelar</button>
+                        <button type="submit" class="btn-primary" id="vaultItemSubmitBtn">Guardar cifrado</button>
                     </div>
                 </footer>
             </form>

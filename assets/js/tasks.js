@@ -25,12 +25,14 @@ const [
     { initNotesModule },
     { initQuickNotesModule },
     { initLinksModule },
+    { initVaultModule },
     { initDocsModule },
 ] = await Promise.all([
     import(versionedModule('./api.js')),
     import(versionedModule('./notes.js')),
     import(versionedModule('./quick-notes.js')),
     import(versionedModule('./links.js')),
+    import(versionedModule('./vault.js')),
     import(versionedModule('./docs.js')),
 ]);
 
@@ -60,6 +62,7 @@ const state = {
 let notesController = null;
 let quickNotesController = null;
 let linksController = null;
+let vaultController = null;
 let docsController = null;
 
 const dom = {
@@ -93,6 +96,7 @@ const dom = {
         notes: document.getElementById('view-notes'),
         'quick-notes': document.getElementById('view-quick-notes'),
         links: document.getElementById('view-links'),
+        vault: document.getElementById('view-vault'),
         docs: document.getElementById('view-docs'),
     },
     kanbanBoard: document.getElementById('kanbanBoard'),
@@ -218,6 +222,7 @@ function switchModule(moduleName) {
         notes: 'Cuadernos',
         'quick-notes': 'Notas Rápidas',
         links: 'Enlaces',
+        vault: 'Bóveda',
         docs: 'Guía de uso',
     };
     dom.viewTitle.textContent = titles[moduleName] || 'Tareas';
@@ -232,6 +237,8 @@ function switchModule(moduleName) {
         quickNotesController.onActivate();
     } else if (moduleName === 'links' && linksController) {
         linksController.onActivate();
+    } else if (moduleName === 'vault' && vaultController) {
+        vaultController.onActivate();
     } else if (moduleName === 'docs' && docsController) {
         docsController.onActivate();
     }
@@ -274,6 +281,9 @@ function renderAreasSidebar() {
             }
             if (linksController) {
                 linksController.onAreaFilterChange(state.filters.areaId);
+            }
+            if (vaultController) {
+                vaultController.onAreaFilterChange(state.filters.areaId);
             }
             closeMobileSidebar();
         });
@@ -357,6 +367,9 @@ async function refreshAreasEverywhere() {
     }
     if (quickNotesController) {
         quickNotesController.onAreasLoaded(state.areas);
+    }
+    if (vaultController) {
+        vaultController.onAreasLoaded(state.areas);
     }
     await loadTasks();
 }
@@ -475,6 +488,9 @@ function updateAreaFilterUI() {
         }
         if (linksController) {
             linksController.onAreaFilterChange(null);
+        }
+        if (vaultController) {
+            vaultController.onAreaFilterChange(null);
         }
     });
 }
@@ -781,6 +797,12 @@ async function init() {
         showToast,
     });
 
+    vaultController = initVaultModule({
+        getAreas: () => state.areas,
+        getAreaFilter: () => state.filters.areaId,
+        showToast,
+    });
+
     docsController = initDocsModule();
 
     dom.sidebarToggleBtn.addEventListener('click', toggleSidebar);
@@ -799,6 +821,9 @@ async function init() {
         }
         if (linksController) {
             linksController.onAreaFilterChange(null);
+        }
+        if (vaultController) {
+            vaultController.onAreaFilterChange(null);
         }
         closeMobileSidebar();
     });
@@ -881,6 +906,9 @@ async function init() {
         }
         if (linksController) {
             linksController.onAreasLoaded(state.areas);
+        }
+        if (vaultController) {
+            vaultController.onAreasLoaded(state.areas);
         }
     } catch (error) {
         showToast(`Error cargando espacios: ${error.message}`, 'error');
